@@ -1,0 +1,140 @@
+neo4j：
+一》增：create
+增加一个节点： create(p:Person{属性1:value,属性2:value})
+value可以是另一个对象
+Person是标签名，一个对象可以有多个标签名，这个是明显区别去关系性数据库，相当于一个对象可以是多个没有关系的类的对象
+
+增加带关系的节点： create(p:Person{})-[:关系{}]->(n:Person{})这个是凭空创建两个节点，而不是让两个已有的节点有关系
+这个p是赋予的变量名，这个变量的作用域是在这次提交中有效只要没有提交或者是没有用分号隔开都是有效的
+如果为已有的两个节点赋予关系：先match 再create： 先找到这两个节点，用赋予的变量名操作关系同上
+如果关系的花括号中有组kv，那么表示有多个关系 ，这个一个关系表示的箭头是单向的，
+这个关系也可以赋予给变量名字
+create不能用于添加属性，应该用set,不然会互斥
+
+二》Match :检索节点关系属性
+match会查找匹配的节点或者是关系，
+但是每次只写一个唯一标识的属性就可以了，比如name,就会自动找到这个节点
+或者也可以用merge,如果这个节点或者关系存在那么就匹配上如果没有就会自动创建
+
+匹配关系的时候需要先写match匹配，然后起别名，这个别名是有作用域的只在当前的一次语句中有效
+根据这个别名进行操作
+如果两个节点之间关系链很长可以用*省略，表示最多经过五层关系：[:FRIEND*1..5]
+或者是如果确定关系链之间的类型也可以直接省略关系名字只写类型，也一定程度上限制了路径
+还可以给这个一条关系链赋变量名，match p = ()-[*1..5]->()
+
+
+三〉return： 返回查询结果
+return的意思就是把需要的内容返回给后端python中或者是在交互界面中显示return变量
+这个一段语句就是相当于一个事务，用shift+enter就实现换行
+
+四》where : 表示过滤的条件
+表示过滤的条件，配合match使用，查找关系或者节点
+match p
+where (p.name = 'me')
+match n
+where (n.name = 'math')
+create p-[:xuexi]->(n)
+
+五〉delete : 删除节点和关系
+删除节点：可以detach delete是删除这个节点和所有跟他的关系
+如果只是想删除关系可以用 用match匹配,然后delete
+如果是删除的是节点或者关系的属性用的是set = null ,如果想删除的是节点或者关系本身，用的是delete
+删库： match (n) detach delete(n)
+
+
+六》remove : 删除对象上的一个标签
+如果一个对象身上本来就只有一个标签那么删了这个对象也会继续存在，
+不过需要再查找需要特定的方法比如用一个函数match p where labels(p) = []
+
+七〉order by : 排序数据
+orderby 放在return的后面，原因是orderby对成为结果集的数据进行排列，
+执行过程中的顺序说明： match先进行数据匹配，然后return 是打包数据集，然后orderby 对打包好的数据集进行排序
+最后所有语句执行完了才会返回给后端，如果没有return根本不会返回给后端，
+如果不想要直接就return这些数据，想要先排序的话，可以用with打包成数据集排序，然后再return
+match...
+with s
+order by s.name ... desc
+return ...
+
+八》set : 更新标签或者增加标签
+想改具体数据？ SET n.key = value
+想删某个字段？  SET n.key = null
+想批量合入新 JSON？SET n += { ... }就是改变的属性进行改变，没有改变的原封不动
+想升级节点分类？SET n:NewLabel
+
+九》union合并
+两个match用union合并，重复的节点或者关系会自动去重，如果确定不会重复，可以用union all 直接合并所有的效率更快
+一般配合return打包结果集并且起别名，union的前提条件就是合并的字段的名字一样所以一定要起别名，
+返回结果是最终合并的结果集
+
+十〉limit skip
+两个关键字搭配使用：
+无论先写哪个关键字，数据库底层都会先执行skip,然后limit的作用就是从当前的指针位置开始用一个连续的窗口截断n行数据，
+截断完成之后，其他的数据被清除不在内存中了，所以这个是一次性的，想要继续向下截断需要重新写语句而且skip的步数递增
+这个可以在后端应用层实现，写递增循环
+
+十一》merge
+merge 是match和create的组合体
+如果存在就匹配上，如果不存在就创建，然后再匹配上
+然后如果是想要merge一个关系，需要先用match锁定这两个节点，然后再用用merge这个关系r
+
+
+十二〉NULL
+NULL是一种状态，需要用is /is not判断
+可以结合where
+
+十三》in
+跟python的用法一样，结合where判断这个元素是否在这个列表中
+
+十四〉index
+单属性索引： CREATE INDEX person_name_idx FOR (p:Person) ON (p.name)
+这个for可以表示循环的意思，然后这个p相当于是指定了类型，但是表示的当前遍历的那个对象，然后把这个索引建立在每个p的name属性上
+复合索引： CREATE INDEX person_name_age_idx FOR (p:Person) ON (p.name, p.age) 同时查询两个的效率更高
+全文索引： CREATE FULLTEXT INDEX movie_summary_idx FOR (m:Movie) ON EACH [m.summary, m.description]
+
+ON EACH： 这个是全文索引的专属关键字，意思是为后面的列表中的每个元素字段建立索引，相当于建立了一个索引的大池子
+由于neo4j的优化器很难高效用多个普通索引，所以全文索引比较高效
+而且全文索引会自动根据匹配程度，返回一个分数，可以根据匹配度决定顺序
+但是普通索引是隐式触发但是全文索引是需要显式地通过 CALL 来主动调用它：
+CALL db.index.fulltext.queryNodes("movie_summary_idx", "黑洞 宇宙")
+以db开头的都是系统函数，CALL ... queryNodes(参数1, 参数2) YIELD ...
+参数一是告诉查询的索引名
+参数二是告诉查询需要的关键词，如果你写两个词并用空格隔开，它代表or的关系，
+如果是想要and的关系： ++黑洞 ++宇宙
+YIELD 在 Cypher 里是“产出/产生”的意思。因为这个系统过程查完之后会吐出很多底层数据，我们需要摘出我们需要的
+node是一个关键字，表示匹配的节点，然后有属性.title节点的名字
+
+关系索引： CREATE INDEX transfer_amount_idx FOR ()-[r:TRANSFER]-() ON (r.amount)
+
+
+删除索引 drop index on : label_name(properties)
+十五》unique
+CREATE CONSTRAINT unique_passenger_id
+FOR (p:Passenger) REQUIRE p.id IS UNIQUE
+
+REQUIRE p.id IS UNIQUE：强制要求这个所有节点的字段的值不能有重复的否则失败
+创建了唯一性约束会自动创建唯一性索引
+
+十六〉distinct去重
+MATCH (n:Movie) RETURN Distinct(n.name)
+记住顺序distinct在return之后的，然后是字段名
+
+》复杂查询
+
+
+提前学一下，简单抽去实体和关系：
+
+抽取实体，先分类贴标签： 比如热海院-> university   知识图谱，数学建模->subject
+我->person   增删改查->operation
+
+一件事的话，抽出关系就是就是抽出动词：
+我就读于海南热带海洋学院->就读于->[:study_in]
+我学习了知识图谱->学习了->[:studied]
+
+精细化裁剪：这个数据是只属于这个节点与其他节点无关就应该成为这个节点的属性，这个数据如果是跟其他的节点有关联
+那么就要考虑放入关系中或者成为一个新的节点
+
+
+
+
+

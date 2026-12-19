@@ -1,0 +1,43 @@
+一》导入：
+
+百万级别以下：Cypher LOAD CSV
+准备工作：将你的 CSV 文件放入 Neo4j 安装目录的 import/ 文件夹下。
+•	users.csv 结构：id,name,age
+•	relations.csv 结构：from_id,to_id
+
+
+// 1. 强烈建议：先为唯一标识创建约束（大幅提升后续匹配和建关系的速度）
+CREATE CONSTRAINT FOR (u:User) REQUIRE u.id IS UNIQUE;
+
+// 2. 批量导入节点（使用 USING PERIODIC COMMIT 自动分批提交，防止内存溢出）
+:auto LOAD CSV WITH HEADERS FROM "file:///users.csv" AS row
+CALL {
+  WITH row
+  MERGE (u:User {id: toInteger(row.id)})
+  ON CREATE SET u.name = row.name, u.age = toInteger(row.age)
+} IN TRANSACTIONS OF 5000 ROWS;
+
+
+:auto LOAD CSV WITH HEADERS FROM "file:///relations.csv" AS row
+CALL {
+  WITH row
+  MATCH (from:User {id: toInteger(row.from_id)})
+  MATCH (to:User {id: toInteger(row.to_id)})
+  MERGE (from)-[:FOLLOW]->(to)
+} IN TRANSACTIONS OF 5000 ROWS;
+
+二》导出：
+导出为csv: CALL apoc.export.csv.all("all_data.csv", {})
+
+如果你只想导出特定的节点或关系，可以使用查询语句导出：
+CALL apoc.export.csv.query("MATCH (u:User)-[r:FOLLOW]->(m)
+RETURN u.name, m.name",
+"follow_relations.csv", {})
+
+可以把这些数据打包成一份压缩包：
+# 1. 先停止数据库服务
+bin/neo4j stop
+# 2. 将名为 neo4j 的数据库导出为一个压缩包
+bin/neo4j-admin database dump neo4j --to-path=/backups/neo4j_backup.dump
+
+

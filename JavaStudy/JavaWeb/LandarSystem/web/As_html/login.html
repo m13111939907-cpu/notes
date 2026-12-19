@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:magin="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="UTF-8">
+    <title>欢迎来到日程管理系统</title>
+    <link href = "/As_css/login.css/"/>
+    <script src = "/As_js/login.js/"></script>
+</head>
+<body>
+<h1 class = "center1 fontone colorone">欢迎使用日程管理系统</h1>
+<hr>
+<br><br><br>
+<h2 class = "center2 colorone">请登录</h2>
+<br><br><br>
+    <form action = "/HostPage.html" method = "get" onsubmit="return checkform()">
+<table class  = "/center1 table">
+    <thead>
+    <tr >
+        <th>请输入账号</th>
+        <th rowspan="1">
+            <input type = "text" id = "t01" onblur ="NameMatch()">
+            <span id = "msg1" style="color: red;font-size: 10px"></span>
+        </th>
+        <th></th>
+    </tr>
+    <tr>
+        <th>请输入密码</th>
+        <th rowspan="1">
+            <input type = "password" id = "t02" onblur="PasswordMatch()">
+            <span id = "msg2" style="color: red ;font-size: 10px"></span>
+        </th>
+        <th>
+        </th>
+    </tr>
+    </thead>
+</table>
+    <br><br><br><br>
+    <button class = "buttonsub fontsize fontone" type = "submit">登录</button>
+    <button class = "buttonsub fontone fontsize" type = "reset">重置</button>
+</form>
+<form action="register.html" method="get">
+    <button class = "buttonsub fontone fontsize" type = "submit">注册</button>
+</form>
+</body>
+</html>

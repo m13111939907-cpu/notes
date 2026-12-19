@@ -1,0 +1,80 @@
+spring6总结：
+1，首先spring6是springframework，主要内容是ioc，aop，
+IOC（控制反转）:
+2，ioc用new ClassPathXmlApplication (xml) 来获取该xml的上下文内容，用context.getBean()获取对象
+bean对象一般都是单例的。
+而全注解是传的是配置类配置类的的class对象
+3，ioc的原理 ：反射，先用api加载xml，然后获取bean的属性，找到实体类对象，然后newInstance(),得到bean对象
+底层：Spring管理bean对象，spring把创建的bean对象放在一个Map中，这样可以防止恶意创建对象，因为创建对象的时候
+是从map中拿的，反射攻击创建的对象不能放在map中，不被Spring管理
+4，日志依赖就用backlog-classic
+5,注入：先创建容器的对象applicationcontext，然后根据写的配置得到bean的对象，getBean(),可以根据id对象创建对象，
+可以根据type创建对象，最好是根据id和type，可以用多态实现
+如果是基本属性就是@Value,如果是对象注入就会自动装配@Autowired(bytype)，@Qualifier(value = Id),不用xml
+@Component标记类为一个bean,@Service在service层标记的类，@controller控制层的，reposit的都会被bean管理，
+一个被spring管理的bean的方法中参数会先在容器中找一遍，自动注入
+可以在配置类中配置 ，需要@Configuration,标记说这是一个配置类，还要一个@ComponentScan("路径包")扫描带注解的类，
+6.bean的生命周期，钩子函数：创建，设置参数，后置处理方法1，初始化，后置处理方法2，使用，销毁，容器关闭
+@PostConstruct在bean对象写初始化钩子函数
+@PreDestroy标记这一个销毁钩子函数     这两个是针对与这个bean的钩子函数
+7，FactoryBean != BeanFactory
+用法：一个类实现了FactoryBean<User>，重写getObejct,getObjectType
+调用getBean（“此类”）得到的bean对象是User
+8,用注解注册@bean，用在方法上，返回值会被注册bean对象
+AOP:（面向切面）
+9,代理模式，java原生proxy,先创建这个实体类对象，
+需要newProxyInstance(目标类的class.getClasLoader().getInterfaces(),new Class[],handler)
+在handler的handler方法中的invoke方法的前后写代理的逻辑，增加代码功能（非核心），然后得到proxy对象，
+spring中提供的aop：依赖：spring-aop和spring aspect
+通知：想增强的方法叫做通知方法，用来写日志，校验之类的
+aop步骤： 在配置类上写@EnableAspectJAutoProxy表示开启切面
+创建一个切面类，@Aspect 标记这个是个切面类在类中写通知方法 必须写@Component被spring容器管理
+@Before前置 @After后置 @AfterReturning返回值之后 @Afterthrowing有异常时 @Around环绕
+@Before（value = 切面表达式）
+切面表达式： "execution(*com.zerankang.xxx..*.*(..))"
+* = 任意返回值
+com.xxx.service.. = service 包及其子包
+* = 任意类
+* = 任意方法
+(..) = 任意参数
+一般类型获取bean有接口就用接口.class
+10，事务
+@EnableTransactionManagement在配置类上表示可以使用事务
+@在操作数据的dao层方法写@Transcational,表示这个方法就是一个事务
+在配置类中配置Bean druidDataSource 还有事务管理器DataSourceTransactionManager
+DataSource：提供连接（连接池）
+DataSourceTransactionManager：从连接池拿连接，管理事务，所以DataSource作为参数传给管理器
+可以设置Transactional的属性 readonly timeout 回滚策略 隔离级别 传播行为
+11，SpringResource
+使用场景： 动态读取配置文件、模板、静态资源
+         读取 JAR 包内的文件（ClassPathResource）
+         兼容不同环境（开发 / 测试 / 生产）的资源路径
+         自定义资源加载逻辑
+Resource resource = new ClassPathResource("mybatis-config.xml");
+InputStream is = resource.getInputStream();
+12.数据检验：
+Validation 通过注解定义对象的检验规则，
+依赖：hibernate-validator  jakarta.el
+步骤：创建一个实体类，用来被校验，在@EnableWebMvc Springconfig 中创建一个
+    @Bean
+   public LocalValidatorFactoryBean validator() {
+       return new LocalValidatorFactoryBean();
+   }
+   在webconfig配置类中创建配置器 @EnableWebMvc
+   @Autowired
+  private LocalValidatorFactoryBean validator;
+
+  @Override
+  public void getValidator(Validator validator) {
+      return validator;
+  }
+  然后就可以在这个实体类上直接用
+  @NotBlank(message = "用户名不能为空")
+  @Min(value = 1, message = "年龄必须大于0")等等
+
+  还可以java原生的validator，实现这个接口，重写support，validate方法（略）
+
+  
+
+
+

@@ -1,0 +1,107 @@
+1， 持久层框架，主要是操作数据库的，也可以逆向工程自动生成实体类
+2，依赖： mybatis junit connector
+   用xml写复杂的sql，文件名字叫做mybatis-config.xml
+   <configuration>
+   在<mappers 中写每个mapper的xml文件路径，起点是resource，一个mapper接口就是一张表
+   在mapper的xml文件中设置命名空间namespace = 实际的包名xxx.mapper
+   <insert id = "mapper中的方法名字" resultType = "">
+   insert .......
+   </insert>
+3, 测试： 获取sqlSessionBuilder对象，然后build(Resources.getResourceAsStream("mybatis-config.xml"))
+也就是build(is) 然后得到sqlSessionFactory,然后得到factory.openSession(自动提交事务：true)
+然后会和Transactional的事务管理冲突，所以只能二选一；得到sqlSession,然后调用getMapper（）
+得到mapper对象，mapper.抽象方法（）就会执行对应的抽象方法，
+底层原理： 通过反射和代理，创建一个实现了接口的实现类然后根据配置文件中写的sql语句，自动重写抽象方法
+查询的话，返回值如果是一个对象，如果字段名和属性名一致就会自动传递
+返回值如果是多个对象的话，就是一个list集合
+4，查询必须使用resultMap或者是resultType
+resultType = 全类名.方法名
+resultMap = "设置的resultMap.id"
+<resultMap id = "..." type = "对应实体类的全称"
+<id column = "主键名" property = “实体类的属性名”
+<result  column = "列名" property= “实体类属性名”    总之就是一一对应
+5，单个个参数值（多个条件的）${}纯字符串拼接 和#{}是占位符本质上就是加上引号（只是适用于字符串类型的条件的）
+多个参数值的话用#{arg0},#{arg1}
+传入的参数为实体类对象，直接写实体类的属性名
+@Param("username") String username 然后在xml中写sql语句中where = #{username}
+6, 一对多的操作
+<resultMap id="studentMap" type="Student">  type就是告诉mybatis，要给我封装成这个对象的
+    <id column="s_id" property="id"/>
+    <result column="s_name" property="name"/>
+
+    <!-- 多对一：association -->
+    <association property="classRoom" javaType="ClassRoom"> 这个对象有个班级对象的属性，
+        <id column="c_id" property="id"/>
+        <result column="c_name" property="name"/>再在里面细分对象中对象的属性，反正都查出来了，
+    </association>
+</resultMap>
+
+<select id="getAll" resultMap="studentMap">   告诉人家按照哪个规则封装查出来的对象studentMap这个规则
+    select
+        s.id s_id, s.name s_name,
+        c.id c_id, c.name c_name
+    from student s
+    left join class_room c on s.cid = c.id
+</select>
+多对一的操作
+public class ClassRoom {
+    private Integer id;
+    private String name;
+    private List<Student> students;  // 一对多：集合
+}
+
+<resultMap id="classMap" type="ClassRoom">
+    <id column="c_id" property="id"/>
+    <result column="c_name" property="name"/>
+
+    <!-- 一对多：collection -->有个属性是个学生的对象
+    <collection property="students" ofType="Student">  把这些对象封成集合，ofType是集合中对象的类型
+        <id column="s_id" property="id"/>
+        <result column="s_name" property="name"/>  每个对象进行赋值
+    </collection>
+</resultMap>
+
+<select id="getAll" resultMap="classMap">   告诉人家按照哪个规则封装查出来的对象studentMap这个规则
+    select
+        c.id c_id, c.name c_name,
+        s.id s_id, s.name s_name
+    from class_room c
+    left join student s on c.id = s.cid
+</select>
+
+7, 动态sql
+<if test = "eName != null and eName !=''" null表示根本没传入，‘’表示传入了，但是空的
+<where 动态生成sql，把开头多余的and删除
+<choose <when <otherwise if...else if...else...条件就是写在test中的
+<foreach 比如在in(<foreach collection = "eids" item = "eid" separator = ","/>)
+8, 逆向工程
+根据表自动生成实体类，接口和映射文件，在依赖中加<build><plugins><plugin>坐标是mybatis-generator-maven-plugin
+还有其他依赖: mybatis-generator-core c3po connector-java这三个
+构建逆向工程的时候直接双击就可以了，会多出来DeptExample带条件的方法，先创建example对象
+创建 Example 对象   UserExample example = new UserExample();
+example.createCriterial().and字段...()都有对应的方法，自己找去，
+除了byExample还有Selective选择性的，就是如果修改操作之类的传入的参数是null，那么就不会改
+selectbyExample(example对象)
+9, 分页插件
+依赖 插件：pagehelper
+<plugins>
+    <plugin interceptor="com.github.pagehelper.PageInterceptor"></plugin>
+</plugins>
+直接就开启分页功能： PageHelper.startPage(pageNum,PageSIze);
+// 第 1 页，每页 5 条
+PageHelper.startPage(1, 5);
+// 紧接着写查询（必须紧跟！）
+List<User> list = userMapper.selectByExample(example);
+PageInfo<User> pageInfo = new PageInfo<>(list);
+
+PageInfo 常用字段
+pageInfo.getList()       // 当前页数据
+pageInfo.getPageNum()    // 当前页码
+pageInfo.getPageSize()   // 每页条数
+pageInfo.getPages()      // 总页数
+pageInfo.getTotal()      // 总条数
+pageInfo.isIsFirstPage() // 是否第一页
+pageInfo.isIsLastPage()  // 是否最后一页
+
+
+

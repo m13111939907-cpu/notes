@@ -1,0 +1,74 @@
+一》fastapi默认的响应类型是json形式，
+可以设定指定的类型，比如html,file,重定向
+纯文本文件：HTMLResponse FileResponse
+from fastapi.response import HTMLResponse
+@app.get('/',response_class = HTMLResponse)
+
+FileResponse 可以返回图片,PDF,Excel,音视频等
+处理方法中是创建的一个FileResponse对象参数传入的是文件的路径，然后返回
+
+async def read_items() -> list[Item]:可以这么写
+FastAPI 会使用这个返回类型来：
+对返回数据进行校验
+email: EmailStr,校验一个邮箱是否是正确格式需要依赖EmailStr
+
+class UserIn(BaseModel):
+    username: str
+    password: str
+    email: EmailStr
+    full_name: str | None = None
+
+class UserOut(BaseModel):
+    username: str
+    email: EmailStr
+    full_name: str | None = None
+
+@app.post("/user/", response_model=UserOut)
+async def create_user(user: UserIn) -> Any:
+    return user
+我们可以用这种形式隐藏用户的明文密码，而用->声明返回值类型的方式不能做到的
+如果我们只是需要过滤一些数据的话，可以用继承，
+class BaseUser(BaseModel):
+    username: str
+    email: EmailStr
+    full_name: str | None = None
+
+class UserIn(BaseUser):
+    password: str
+
+@app.post("/user/")
+async def create_user(user: UserIn) -> BaseUser:
+    return user
+所以最好不写联合返回的对象
+fastapi在返回的时候会根据我的返回类型创建好一个返回的空对象根据我返回的内容赋值这个空对象返回，
+如果写了两个没有关系的返回类型，fastapi不知道该创建哪个类型的返回对象
+
+
+user_in.model_dump()，以模型的字典的形式输出一个字典
+
+响应状态码：200 - 299 用于表示“成功”，300 - 399 用于“重定向”。400 - 499 用于表示“客户端错误”
+500 - 599 用于表示服务器端错误。
+@app.post("/items/", status_code=201)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

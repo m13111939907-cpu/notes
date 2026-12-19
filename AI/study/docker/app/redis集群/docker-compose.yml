@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  redis-1:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000
+    networks:
+      - redis-cluster-net
+
+  redis-2:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf
+    networks:
+      - redis-cluster-net
+
+  redis-3:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf
+    networks:
+      - redis-cluster-net
+
+  redis-4:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf
+    networks:
+      - redis-cluster-net
+
+  redis-5:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf
+    networks:
+      - redis-cluster-net
+
+  redis-6:
+    image: redis:7-alpine
+    command: redis-server --cluster-enabled yes --cluster-config-file nodes.conf
+    networks:
+      - redis-cluster-net
+
+networks:
+  redis-cluster-net:
+
+
+
+#启动：docker-compose up -d
+#进入任意容器执行集群创建命令
+#  docker exec -it redis-1 redis-cli --cluster create \
+#  redis-1:6379 redis-2:6379 redis-3:6379 \
+#  redis-4:6379 redis-5:6379 redis-6:6379 \
+#  --cluster-replicas 1

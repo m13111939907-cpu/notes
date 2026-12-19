@@ -1,0 +1,141 @@
+一》git是最大版本控制系统
+local repository和remote repository
+二》创建一个版本库 ：
+首先，选择一个合适的地方，创建一个空目录：
+mkdir learngit
+cd learngit
+第二步，通过git init命令把这个目录变成Git可以管理的仓库：
+git init
+git status 查看git仓库的当前状态，
+如果要真正使用版本控制系统，就要以纯文本方式编写文件。Microsoft的Word格式是二进制格式版本控制系统是没法跟踪Word文件的改动的
+三》向仓库上传文件
+第一步，用命令git add告诉Git，把文件添加到仓库：
+git add readme.txt
+第二步，用命令git commit告诉Git，把文件提交到仓库：
+git commit -m "描述信息：便于之后回溯时每次知道其中的改动"
+一个提交多个：
+git add file1.txt
+git add file2.txt file3.txt
+git commit -m "add 3 files."
+理解：
+工作区
+↓ git add
+暂存区
+↓ git commit
+仓库
+
+四》回溯：
+先对文件进行修改，纯文本的文件，然后查看git status状态，
+会展示这个当前的状态是有过修改，但还没有准备提交的修改。
+
+查看这个git diff改动具体是什么:绿色的是新加上的，
+然后就是先add ,再是commit
+
+之后进行回溯操作：
+查看历史：git log    git log --oneline简洁模式,命令显示从最近到最远的提交日志
+在Git中，用HEAD表示当前版本，也就是最新的提交
+回溯：git reset --hard HEAD^/id    返回代码历史
+上一个版本就是HEAD^，上上一个版本就是HEAD^^，当然往上100个版本写100个^比较容易数不过来，所以写成HEAD~100
+--hard会回退,commit消失，暂存区会清除，代码也回退，
+而--soft会回退,commit不存在，暂存区存在，代码不回退，
+--mixed会回退,commit不存在，暂存区不存在，代码不回退，
+但是回到以前的版本，之后的版本又看不到了，所以可以用git reflog查看所有的历史版本
+用的id回溯：git reset --hard 645486
+一般就用--mixed，而且不写也是默认的
+
+五》常用操作：
+工作区：就是你在电脑里能看到的目录
+工作区有一个隐藏目录.git，这个不算工作区，而是Git的版本库。
+这个版本库中有一个stage的暂存区，第一步add就是把这个存入这个暂存区：
+第二步就是commit就是把暂存区的所有内容提交到当前分支，默认是这个自动创建好的master分支中
+
+git管理的是修改：只有提交到暂存区的修改才会可以被提交到分支：
+可以怎么做：多次修改，至少保证，最后一次要add
+
+如果已经add到分支中了，但是还没有提交，又做了修改的话，就可以
+用这个git checkout -- file,丢弃工作区的修改，让文件回到最近一次 git add /git commit 的状态
+但是只有一次有效，暂存区不空就覆盖工作区，
+暂存区空，执行后工作区修改被清空，回到上一次 commit 状态,就是相当于一次大撤销，恢复到上次提交，或者暂存区覆盖，不过只有一次
+
+git reset HEAD hello.py
+不会改变工作区内容，只是把暂存区的状态清空
+
+总结：场景1：当你改乱了工作区某个文件的内容，想直接丢弃工作区的修改时，用命令git checkout -- file。
+
+场景2：当你不但改乱了工作区某个文件的内容，还添加到了暂存区时，想丢弃修改，
+分两步，第一步用命令git reset HEAD <file>，就回到了场景1，第二步按场景1操作。
+
+删除版本库：如果手动删除了文件，现在你有两个选择，
+一是确实要从版本库中删除该文件，那就用命令git rm删掉，并且git commit：
+另一种情况是删错了，因为版本库里还有呢，所以可以很轻松地把误删的文件恢复到最新版本：
+git checkout -- test.txt
+git checkout其实是用版本库里的版本替换工作区的版本，无论工作区是修改还是删除，都可以“一键还原”。
+
+六》关联远程仓库：
+
+git remote add origin 仓库地址
+例如：git remote add origin git@github.com:xxx/my-fastapi.git
+首次上传：git push -u origin main
+以后每次：只要本地作了提交，就可以通过命令：
+git push origin master
+把本地master分支的最新修改推送至GitHub
+
+删除远程库：git remote rm <name>。例如：$ git remote rm origin
+
+七》流程：
+如果从零开发的话，建议先创建好远程仓库，然后克隆出来本地仓库
+git clone  <git-address>
+然后开始提交代码开发
+
+八》分支：
+主分支，即master分支。
+HEAD严格来说不是指向提交，而是指向master，master才是指向提交的，所以，HEAD指向的就是当前分支
+
+创建分支：
+git branch dev（分支名字）
+git branch查看当前分支，当前分支前面会标一个*号
+合并：$ git merge dev    合并指定分支到当前分支
+$ git branch -d dev  删除分支，不会对master分支有影响
+$ git switch -c dev切换分支
+
+
+合并时，master分支和feature1分支各自都分别有新的提交
+就会产生冲突，那么会告诉你具体的冲突的文件，你可以选择留下的代码，删除另一个。
+
+git merge --no-ff -m "merge with no-ff" dev     --no-ff合并是在显示历史的时候，可以看出来这是两个功能合并过的
+首先，master分支应该是非常稳定的，也就是仅用来发布新版本，平时不能在上面干活
+干活都在dev分支上，也就是说，dev分支是不稳定的
+到某个时候，比如1.0版本发布时，再把dev分支合并到master上，在master分支发布1.0版本
+每个人都在dev分支上干活，每个人都有自己的分支，时不时地往dev分支上合并就可以了。
+
+Git还提供了一个stash功能，可以把当前工作现场“储藏”起来，等以后恢复现场后继续工作：
+$ git stash
+
+首先确定要在哪个分支上修复bug，假定需要在master分支上修复，就从master创建临时分支
+然后创建一个小分支修复bug，然后修复后切换回master然后合并，
+然后回去dev去做没做完的活，git stash list查看离开时工作现场
+恢复工作现场：
+一是用git stash apply恢复，但是恢复后，stash内容并不删除，你需要用git stash drop来删除；
+另一种方式是用git stash pop，恢复的同时把stash内容也删了
+
+注意：在master分支上修复了bug后，但是dev分支是早期从master分支分出来的，所以，这个bug其实在当前dev分支上也存在。
+只需要把修复bug的操作复制到dev的分支：git cherry-pick 4c805e2      让我们能复制一个特定的提交到当前分支
+
+每添加一个新功能，最好新建一个feature分支，在上面开发，完成后，合并，最后，删除该feature分支
+如果要丢弃一个没有被合并过的分支，可以通过git branch -D <name>强行删除。
+
+九》多人协作：
+要查看远程库的信息，用git remote
+推送分支，就是把该分支上的所有本地提交推送到远程库
+$ git push origin dev
+master分支是主分支，因此要时刻与远程同步，master必须保持推送
+dev分支是开发分支，团队所有成员都需要在上面工作，所以也需要与远程同步
+如果你在修改，别人如果不拉取新的代码，就会被阻止提交，先拉取我更新的代码：
+他拉取了我的代码，那么肯定是已经把他自己的提交到本地仓库了，然后拉取我的，git会自动合并代码
+你改了文件，没 commit，Git 阻止 pull
+
+dev是团队的开发分支，需要关联到远程仓库：git branch --set-upstream branch-name origin/branch-name
+
+下载别人的项目：git clone 仓库地址
+
+

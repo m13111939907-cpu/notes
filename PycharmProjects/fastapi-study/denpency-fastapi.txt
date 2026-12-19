@@ -1,0 +1,75 @@
+一》依赖注入
+共享业务逻辑（同一段代码逻辑反复复用）
+共享数据库连接
+实施安全、认证、角色权限等要求
+以及更多其他内容...
+
+依赖项是一个函数，且可以接收与路径操作函数相同的所有参数依赖：
+async def common_parameters(q: str | None = None, skip: int = 0, limit: int = 100):
+    return {"q": q, "skip": skip, "limit": limit}
+@app.get("/items/")
+async def read_items(commons: Annotated[dict, Depends(common_parameters)]):
+    return commons
+
+这么写的好处是：如果多个函数需要同样的参数，那么可以直接复用
+原理：
+FastAPI 看到 Depends(common_parameters)
+自动去调用 common_parameters 函数，从请求中取出 q、skip、limit
+把返回的 {"q": ..., "skip": ..., "limit": ...} 赋值给 commons
+read_items 直接用 commons 就行了
+
+升级写法：CommonsDep = Annotated[dict, Depends(common_parameters)]
+用一个变量接受变量的约束，可以多次复用
+async def read_items(commons: CommonsDep):
+
+
+二》类作为依赖项
+可以使用一个 Python 类作为一个依赖项。
+所以可以改成类，进行依赖复用
+class CommonQueryParams:
+    def __init__(self, q: str | None = None, skip: int = 0, limit: int = 100):
+        self.q = q
+        self.skip = skip
+        self.limit = limit
+
+初始化方法仍要写上类型检查，
+依赖时：commons: Annotated[CommonQueryParams, Depends(CommonQueryParams)]类型记得改变
+这个依赖可以嵌套：就是在函数的参数上使用一层依赖，然后处理请求的方法上使用这个函数
+
+路径操作装饰器依赖项
+async def verify_token(x_token: Annotated[str, Header()]):
+    if x_token != "fake-super-secret-token":
+        raise HTTPException(status_code=400, detail="X-Token header invalid")
+
+async def verify_key(x_key: Annotated[str, Header()]):
+    if x_key != "fake-super-secret-key":
+        raise HTTPException(status_code=400, detail="X-Key header invalid")
+    return x_key
+
+@app.get("/items/", dependencies=[Depends(verify_token), Depends(verify_key)])
+
+依赖项的需求项
+路径装饰器依赖项可以声明请求的需求项（比如响应头）或其他子依赖项：
+与平时直接写在函数参数的参数一样，可以设置是从哪里获取参数，请求体，请求头，
+
+全局的依赖项：
+app = FastAPI(dependencies=[Depends(verify_token), Depends(verify_key)])
+只要有任何请求进来，所有路径操作都会自动触发这些依赖的执行，也就是说只要有请求发出并且匹配上路径
+就会调用这个方法，可以用来校验或者拦截
+
+使用 yield 的依赖项
+请求进来	执行 yield 之前的代码（如创建 DB session）
+处理请求	yield 的值被注入到路径操作函数中使用
+响应发送后	执行 yield 之后的代码（如关闭 DB session）
+这个是在处理请求的时候先自动注入依赖
+
+async def dependency_b(dep_a: Annotated[DepA, Depends(dependency_a)]):
+
+
+
+
+
+
+
+
+

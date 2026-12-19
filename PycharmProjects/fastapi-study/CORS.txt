@@ -1,0 +1,45 @@
+一》
+源是协议（http，https）、域（myapp.com，localhost，localhost.tiangolo.com）以及端口（80、443、8080）的组合
+
+使用不同的协议或者端口，是不同的「源」，需要授权才可以进行前后端交互
+:80 的后端必须有一个「允许的源」列表。
+
+通配符*   也可以使用 "*"（一个「通配符」）声明这个列表，表示全部都是允许的。
+最好显式地指定允许的源
+FastAPI 应用中使用 CORSMiddleware 来配置它。
+导入 CORSMiddleware。
+创建一个允许的源列表（由字符串组成）。
+将其作为「中间件」添加到你的 FastAPI 应用
+
+from fastapi.middleware.cors import CORSMiddleware
+
+origins = [
+    "http://localhost.tiangolo.com",
+    "https://localhost.tiangolo.com",
+    "http://localhost",
+    "http://localhost:8080",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,#支持cookie
+    allow_methods=["*"],#post,get,put delete都可以
+    allow_headers=["*"],#请求头任意都可以访问
+)
+allow_origin_regex - 一个正则表达式字符串，匹配的源允许跨域请求。例如 'https://.*\.example\.org'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

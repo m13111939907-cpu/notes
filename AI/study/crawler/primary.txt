@@ -1,0 +1,149 @@
+一》什么是爬虫：
+是一种用来自动浏览万维网的网络机器人目的一般为编纂网络索引。
+网络爬虫可以将自己所访问的页面保存下来，以便搜索引擎事后生成索引供用户搜索。
+一个搜索引擎比如google，通过网络爬虫搜索数据的
+爬虫访问网站的过程会消耗目标系统资源。不少网络系统并不默许爬虫工作。
+不愿意被爬虫访问、被爬虫主人知晓的公开站点可以使用robots.txt文件之类的方法避免访问
+爬虫还可以验证超链接和HTML代码，用于网络抓取
+
+爬虫只能获取公开数据，而且要遵守robots.txt协议
+robots.txt 按照互联网标准规范，必须放在网站的根目录下：https://目标网站域名/robots.txt
+打开后会看到类似：
+User-agent: *
+Disallow: /user/
+Disallow: /search
+Allow: /public/
+Sitemap: https://example.com/sitemap.xml
+
+
+User-agent：指定这条规则对谁生效。
+•	* 表示对所有爬虫生效。
+•	如果写的是 User-agent: Googlebot，说明下面这几行只针对谷歌爬虫。
+•	Disallow：禁止爬取的路径/目录。
+•	Disallow: /user/ 表示任何爬虫都不应该去抓取 /user/ 开头的页面（比如用户个人隐私页、后台登录页）。
+•	如果是 Disallow: /，表示禁止爬取整个网站的所有页面。
+•	Allow：允许爬取的路径（用于在被 Disallow 封禁的大目录里开特例）。
+•	Sitemap：网站的站点地图地址，里面通常列出了该网站希望被搜索引擎收录的所有优质链接。
+
+
+二》工作原理：
+现代的网络爬虫工作流程大致可以分为以下几个步骤：
+识别入口点：确定需要抓取数据的API入口点。这些入口点是爬虫开始抓取数据的起点，通常是一些返回JSON数据的URL。
+
+构造请求：根据API文档或通过分析网络请求，构造出正确的HTTP/HTTPS请求。这包括正确的请求方法（GET、POST等）、请求头、以及必要的参数。
+
+发送请求：爬虫对API入口点发起请求，等待服务器响应。对于需要认证的API，可能还需要处理登录和会话管理。
+
+解析响应：服务器返回JSON或其他格式的数据。爬虫需要解析这些数据，提取有价值的信息。
+
+数据处理：将提取出的数据进行清洗、转换和存储。数据可以存储在数据库、文件或其他存储系统中。
+
+遍历与递归：从返回的数据中提取出新的URL或API入口点，重复上述过程，直至抓取到所需的全部数据。
+
+
+知识：
+HTTP/HTTPS协议
+
+请求库：
+Requests：Python的Requests库是处理HTTP请求的同步库，简单易用，适合初学者。
+Aiohttp：Aiohttp是一个支持异步请求的库，可以在处理大量并发连接时提高效率。
+HTTPX：HTTPX支持同步和异步请求，是一个现代化的网络请求库，提供了丰富的功能。
+
+解析库：Parsel：Parsel基于lxml，专为HTML/XML解析设计，简化了数据提取的流程。
+
+浏览器自动化测试工具：
+Playwright：Playwright是一个由Microsoft开发的现代化浏览器自动化库。它支持所有主流浏览器和多种语言，特别适合高效率的自动化测试和爬虫开发。
+
+三》利用各种工具抓包网络请求：
+使用Chrome的开发者工具：
+就是打开检查元素查看请求头
+在mac常用的还是proxyman
+
+抓包有什么用：
+1， 能够搞清楚数据是从哪里来的，
+在浏览器里刷一下页面，Proxyman就会直接把后台发起的 API 真实请求地址、Header、Cookies 和返回的 JSON 结构 完整抓下来
+你拿到这个真实的接口 URL，直接用 Python 的 requests 库就能去批量提取数据了
+2，区分“是谁的 Bug”（前端与后端排查定位）
+如果 Response 返回了 500 或者错误的 JSON 这是后端 API 的问题，直接把 Proxyman 的抓包结果截图扔给后端看。
+如果 Response 返回的数据完全正确，但页面还是错的，这是前端逻辑渲染写砸了
+3，造假数据测试（Mock 数据 / 极速开发调试）
+4，分析软件的行为（安全与隐私审查）
+
+四》 python写爬虫的优势：
+在网络爬虫的开发过程中，我们经常遇到的问题是：昨天还运行良好的爬虫，今天可能就因为目标网站的改版或封锁策略而出现问题
+但是python的语法简单，能够让开发者专注于开发而不是语法，而且还有库支持
+
+
+五》常用的网络请求库：
+网络请求分为同步和异步，
+同步请求库:
+    urllib: Python的标准库之一，提供了一系列用于操作URL的功能。
+    requests: 第三方库，提供了更加方便的API来发送HTTP请求，是最受欢迎的HTTP客户端库之一。
+异步请求库:
+    aiohttp: 支持异步请求的库，使用asyncio进行网络通信，适合处理高并发需求。
+    httpx: 是一个全功能的HTTP客户端，支持HTTP/1.1和HTTP/2，并且同时支持同步和异步接口。
+
+一般用requests和httpx
+
+
+1,requests:
+用来发请求的库： 常用方法get(url,headers,timeout )返回的是response
+字符串类型的： response.text
+图片，视频： response.content 
+状态码： response.status_code
+response.headers 请求头
+获取json数据： respnose.json
+
+headers:发送请求头
+import requests
+response = requests.get('https://httpbin.org/get', headers={'User-Agent': 'My App'})
+
+cookie:
+response = requests.get('https://httpbin.org/cookies', cookies={'session_id': '12345'})
+
+认证：
+response = requests.get('https://httpbin.org/basic-auth/user/passwd', auth=('user', 'passwd'))
+
+
+ssl验证：
+response = requests.get('https://httpbin.org/get', verify='/path/to/certfile')
+
+2， httpx:跟同步的requests一样的
+
+Header：
+import httpx
+response = httpx.get('https://httpbin.org/get', headers={'User-Agent': 'My App'})
+
+cookie：
+client = httpx.Client()
+client.cookies.set('session_id', '12345')
+response = client.get('https://httpbin.org/cookies')
+
+认证：
+response = httpx.get('https://httpbin.org/basic-auth/user/passwd', auth=('user', 'passwd'))
+
+ssl验证：
+response = httpx.get('https://httpbin.org/get', verify='/path/to/certfile')
+
+案例： 如果向httpbin.org/post发送POST请求，提交一些数据，并接收响应。
+
+使用Requests:
+import requests
+data = {'name': '程序员阿江','email':'relakkes@gmail.com'}
+response = requests.post('https://httpbin.org/post', data=data)
+print(response.json())
+
+使用httpx:
+import httpx
+import asyncio
+async def post_data():
+    data = {'name': '程序员阿江','email':'relakkes@gmail.com'}
+    async with httpx.AsyncClient() as client:
+        response = await client.post('https://httpbin.org/post', data=data)
+        print(response.json())
+
+asyncio.run(post_data())
+
+
+
+

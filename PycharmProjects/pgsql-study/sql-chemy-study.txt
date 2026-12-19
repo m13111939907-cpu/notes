@@ -1,0 +1,38 @@
+一》模块,记得先安装pg的驱动 psycopg2-binary
+声明一个模块，一个模块代表一个数据库表
+Mapped[类型] 如果是自定义类的话，需要加引号
+mapped_column() 加上具体约束
+relationship
+__repr__():
+
+然后创建引擎：
+Engine是一个工厂，可以为我们创建新的数据库连接，它还可以保留连接池内的连接，以便快速重复使用
+engine = create_engine('url',echo = True)
+echo=True参数表示连接发出的SQL将被记录为标准输出
+
+二》查询
+这个join如果写
+得到会话之后，写sql操作，stmt = select(表的类).join(表.属性).where(expression).group()
+然后得到是select对象，然后用session.scalars(stmt)执行这个sql语句，返回值res
+然后可以遍历，如果知道是一个返回值可以用.one(),不用遍历了
+
+
+
+
+三》增加
+insert(table_name).values(**kwargs)
+stmt = insert(user_table).values(name="spongebob", fullname="Spongebob Squarepants")
+
+
+四》更新：
+根据模型的字段类型直接改动值就可以了
+比如user中的addresses是个列表，那么么就是user.address.append(...)
+
+五》删除
+也是根据类型具体进行操作，列表比如addresses就remove
+如果删除某条数据，是session层次的，需要用session操作，session.delete(patrick)
+该操作还将级联到相关对象,级联到相关Address对象上
+delete(对象)根据patrick这个对象的类型找到这个对应的表进行删除操作
+
+
+

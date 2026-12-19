@@ -1,0 +1,62 @@
+一》pyweb架构:
+客户端（浏览器/App）
+        ↓
+反向代理/负载均衡（Traefik/Nginx）
+        ↓
+ASGI 服务器（Uvicorn）
+        ↓
+Web 框架（FastAPI/Starlette）
+        ↓
+业务逻辑层（路径操作/依赖注入）
+        ↓
+数据层（SQLModel/ORM）
+        ↓
+数据库（PostgreSQL 等）
+
+
+app/
+├── main.py          # 入口，注册路由
+├── dependencies.py  # 公共依赖
+└── routers/         # 按业务模块拆分路由
+    ├── users.py
+    └── items.py
+
+二》导入APIRouter
+当我们有很多操作的时候，我们需要分开放置，
+其中router目录就是专门存放每个业务的路由操作，
+from fastapi import APIRouter
+
+router = APIRouter()
+
+@router.get("/users/", tags=["users"])
+async def read_users():
+    return [{"username": "Rick"}, {"username": "Morty"}]
+
+这段代码是在用 APIRouter 定义一个路径操作，和你之前学的 @app.get() 完全一样，只是把 app 换成了 router
+
+最后要注册到主应用中，因为主应用是程序的入口
+# main.py
+app.include_router(router)
+
+
+三》依赖项
+我们需要从 app.dependencies 模块即 app/dependencies.py 文件中获取依赖函数。
+
+from ..dependencies import get_token_header     ..是相对路径，上上层的包下找
+在路由中使用公共依赖
+router = APIRouter(
+    prefix="/items",    #在设置前缀，那么实际的请求路径其实每次都会有这个
+    tags=["items"],
+    dependencies=[Depends(get_token_header)],
+    responses={404: {"description": "Not found"}},
+)
+每次执行的依赖
+需要用返回值就用普通 Depends，只需要执行验证逻辑就用 dependencies=[]
+
+app.include_router(users.router)
+app.include_router(items.router)
+导入其他的路由就用include_router
+
+
+
+

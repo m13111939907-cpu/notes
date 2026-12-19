@@ -1,0 +1,113 @@
+一》what's
+如果一台主机宕机了，那么其他的从机都会等待，对于高并发系统是不能接受的，所以增加了哨兵模式
+如果主机宕机了，那么哨兵会让其中一台主机成为新的主机
+
+几台机器就有几个哨兵
+一般哨兵必须要用集群，否则只有一个哨兵的话，master宕机了，这个哨兵也宕机了就不会继续了
+而且最后是奇数个好投票
+
+
+二》操作
+创建redis- sentinel的文件夹放入.conf文件
+
+# 写入哨兵1的配置
+cat <<EOF > ~/redis-test/s1/sentinel.conf
+port 26379
+sentinel monitor mymaster redis-master 6379 2
+sentinel down-after-milliseconds mymaster 30000
+sentinel parallel-syncs mymaster 1
+sentinel failover-timeout mymaster 180000
+EOF
+
+cp ~/redis-test/s1/sentinel.conf ~/redis-test/s2/sentinel.conf
+原封不动地复制（cp）一份到 s2 文件夹里
+
+sed -i '' 's/port 26379/port 26380/g' ~/redis-test/s2/sentinel.conf
+流编辑器命令（sed
+'s/A/B/g'：这是标准的替换语法（Substitute）。
+意思是：“在文件里帮我搜寻所有的 A，并把它通通替换成 B。” 在这里就是把 port 26379 改成 port 26380
+
+
+
+-i ''（针对 Mac 的特殊照顾）：-i 代表 in-place（就地修改，直接修改原文件，而不是把修改结果打印在屏幕上）。
+注意！ 后面那个紧跟的两个单引号 '' 是专属于 Mac（BSD 系统）的规矩。Mac 的 sed 强制要求在修改前传一个备份后缀，
+如果你传空单引号 ''，代表“直接改，不需要生成备份文件”。如果你去 Linux（Ubuntu/CentOS）服务器上跑这行命令，单引号 '' 必须要删掉。
+
+=========================================以上写配置文件了解
+全面拥抱docker-compose
+首先写好sentinel的配置文件，
+然后写好docker-compose.yml的配置文件，
+最后在这当前目录下运行 docker-compose up -d 就完成了配置主从复制+哨兵+外加运行容器，一个哨兵，一台机器都占据一个容器
+
+配置文件中的属性
+主机：
+  image：镜像版本
+  container_name：容器名称，没有会创建
+  ports:
+    - "6379:6379" 端口映射
+  networks:
+    - redis-net  加入的网络
+  只有在一个网络里的容器才能互相通信
+从机：
+  image:
+  container_name: 
+  ports:
+    - "6380:6379"    端口错开
+  command: redis-server --replicaof r-master 6379  认老大命令
+  depends_on:
+    - r-master  启动依赖
+  networks:
+    - redis-net
+
+
+哨兵的配置文件要单独写在一个文件中sentinel.yml:
+sentinel.yml:
+monitor：监控属性。
+•	mymaster：你给这个主从集群起的名字。
+•	r-master 6379：让哨兵去盯着容器名叫 r-master 的 6379 端口。
+•	2：法定票数（Quorum）。代表必须有 2 个哨兵同时认为老大挂了，才会触发自动提拔小弟的流程。
+
+docker-compose.yml：
+s1:
+  image: 
+  container_name: s1
+  ports:
+    - "26379:26379"     哨兵默认端口
+  volumes:
+    - ./sentinel.conf:/etc/redis/sentinel.conf  挂载配置文件
+  command: redis-sentinel /etc/redis/sentinel.conf  启动为哨兵模式
+  depends_on:
+    - r-master
+    - r-slave1
+    - r-slave2
+  networks:
+    - redis-net
+
+投票选举新主机原理：
+哨兵每秒回向主机发送消息如果正常得到回应就继续，如果不能得到正常的回应，哨兵1就会认为主机宕机了投票取消这个主机的地位
+，然后接着哨兵23也会进行投票,也向主机发送消息，防止是哨兵1自己出了问题，可以设置票数，如果达到了票数，就会把这个主机撤了
+接着其中一个哨兵会在从机中选一个作为新的主机，考核逻辑是：哪个最多保留了旧主机的数据，哪个就作为新主机
+那么哨兵选出来，会想这个从机发送replicaof no one,成为新的主机
+
+
+流程： 
+写好配置文件后启动：docker-compose up -d
+然后让master挂机 docker stop redis-master
+观察日志：docker logs -f redis-sentinel1
+然后选举成功后，退出日志，用docker进入容器内部，查看主机的身份已经变为了从机
+docker exec -it redis-master redis-cli 
+info replication
+
+
+缺点：在数据量大的时候，重新选举会耗费五六秒甚至上十秒，那么这期间就会丢失数据，那么推荐用集群
+
+
+
+
+
+
+
+
+
+
+

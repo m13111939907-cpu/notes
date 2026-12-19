@@ -1,0 +1,10 @@
+[project]
+name = "plan-system"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "asyncpg>=0.31.0",
+    "fastapi>=0.136.3",
+    "sqlalchemy>=2.0.50",
+    "uvicorn>=0.48.0",
+]

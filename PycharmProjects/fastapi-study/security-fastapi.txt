@@ -1,0 +1,123 @@
+一》安全性
+OAuth2是一个相当广泛的规范，涵盖了一些复杂的使用场景
+域名：www.xxx.com
+假设你的后端 API 位于某个域名下。
+而前端在另一个域名，或同一域名的不同路径,比如微信的授权登录
+前端能通过username 和 password 与后端进行身份验证，可以用 OAuth2 在 FastAPI 中实现它
+
+password 流
+是 OAuth2 定义的处理安全与身份验证的一种方式
+原理：
+用户在前端输入 username 和 password，然后按下 Enter。
+前端（运行在用户浏览器中）把 username 和 password
+发送到我们 API 中的特定 URL（使用 tokenUrl="token" 声明）。
+API 校验 username 和 password，并返回一个“令牌”（这些我们尚未实现）。
+“令牌”只是一个字符串，包含一些内容，之后可用来验证该用户。
+通常，令牌会在一段时间后过期。
+因此，用户过一段时间需要重新登录。
+如果令牌被窃取，风险也更小。它不像一把永久有效的钥匙（在大多数情况下）
+前端会把令牌临时存储在某处。
+用户在前端中点击跳转到前端应用的其他部分。
+前端需要从 API 获取更多数据。
+但该端点需要身份验证。
+因此，为了与我们的 API 进行身份验证，它会发送一个 Authorization 请求头，值为 Bearer 加上令牌。
+如果令牌内容是 foobar，Authorization 请求头的内容就是：Bearer foobar。
+
+登陆流程：1. 登录时
+前端发 账号密码 → 后端验证成功
+→ 返回 Token 给前端
+2. 前端保存 Token
+存在 localStorage 或 cookie
+3. 后续请求
+前端每次请求都会在请求头里放token,之后每次接收的时候都会进行校验这个token，不用用户重复登录了
+
+从请求头 Authorization: Bearer <token> 里自动取出 Token：
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+这个url是相对路径，声明客户端应使用 /token获取令牌
+这个依赖会返回一个str就是令牌
+
+原理：它会在请求中查找 Authorization 请求头，
+检查其值是否为 Bearer 加上一些令牌，并将该令牌作为 str 返回
+如果没有 Authorization 请求头，或者其值不包含 Bearer 令牌，
+它会直接返回 401 状态码错误（UNAUTHORIZED）。
+适合同一个会话中不用重复登录，或者是跳转授权登录
+
+示例：
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+from fastapi.security import OAuth2PasswordBearer
+from pydantic import BaseModel
+
+app = FastAPI()
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+
+class User(BaseModel):#创造一个用户类
+    username: str
+    email: str | None = None
+    full_name: str | None = None
+    disabled: bool | None = None
+
+def fake_decode_token(token):#破解这个token拿到真正的对象
+    return User(
+        username=token + "fakedecoded", email="john@example.com", full_name="John Doe"
+    )
+#返回一个真正的User对象
+async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
+    user = fake_decode_token(token)
+    return user
+
+@app.get("/users/me")#最后注入，这是子依赖的注入，有多层
+async def read_users_me(current_user: Annotated[User, Depends(get_current_user)]):
+    return current_user
+
+用户必须是用表单提交密码流oAuth2中是这么规定的
+并且，这两个字段必须命名为 username 和 password
+
+前端用表单进行发送带参数的请求，后端进行接受
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+disabled=False → 正常用户 ✅
+disabled=True → 被封号 / 禁用 ❌ 不能登录
+
+具体实现请看security_test.main
+
+步骤总结：
+准备：先准备好加密方法，密钥，过期时间，用户模版，token模版
+首先创建好一个哈希加密的工具对象，还有一个虚假的要加密的字符串，为了防止时序攻击
+然后oauth2_scheme,自动获取的token对象
+
+写好工具方法，第一次用户登录的时候，拿到密码进行加密，
+需要三个函数，加密操作，核对，得到user对象
+然后在一个函数中进行三合一处理业务逻辑返回一个user,记得还有防止时序攻击，好处逻辑清楚可复用
+
+然后如果能够第一次登录成功，那么就要返回个令牌，便于下次自动登录
+一个创造令牌的函数：create_access_token，传入的参数是用户的名字，过期的时间
+然后根据现在的时间加上过期的时间，就是令牌失效的时间，还做了保险，要是获取不到这个参数，就自动设置15分钟
+把这个过期的时间，放入‘exp’键中，这个是会自动检查 exp 字段，如果当前时间超过了 exp，直接抛出 InvalidTokenError
+然后放入jwt的参数，分别是存入的数据，密钥和加密算法算法
+调用jwt方法：jwt.encode()返回一个token
+
+之后一个方法：根据得到的令牌获取用户的信息，
+先解密decode()得到是payload对象，得到username,再得到用户的信息
+这段代码中是在InvalidTokenError异常处理中的，也就是在保证没有过期
+
+得到的用户进行安全检查，是否封号
+
+最后写好请求处理代码（属于业务代码）：
+分两种情况：
+1，第一次登录，要返回一个token
+先从数据库中取出来用户，先根据用户名是否存在进行检查，
+用hash进行核对密码是否正确，最后调用返回token的方法，返回一个对象
+
+2，以后的登录，拿到token,用子依赖直接注入，层层封装，获取到对象，直接返回
+
+
+
+
+
+
+
+
+
+
+

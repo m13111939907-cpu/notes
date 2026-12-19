@@ -1,0 +1,116 @@
+一》视图
+
+视图就是存储起来的虚拟表，不用每次去查询了，
+语法：
+create view view_name as
+select 语句
+
+使用时候就用这个，select * from view_name;
+
+CREATE VIEW myview AS
+    SELECT name, temp_lo, temp_hi, prcp, date, location
+        FROM weather, cities
+        WHERE city = name;
+
+SELECT * FROM myview;
+
+
+二》外键，不推荐高并发使用外键
+语法：创建表的时候：
+字段名 类型 references 父表(父表字段)
+CREATE TABLE cities (
+        name     varchar(80) primary key,
+        location point
+);
+
+CREATE TABLE weather (
+        city      varchar(80) references cities(name),
+        temp_lo   int,
+        temp_hi   int,
+        prcp      real,
+        date      date
+);
+天气表 (weather) 的城市 (city) 必须来自 城市表 (cities) 里的 name
+
+
+如果已经建好表了，想要添加外键：
+ALTER TABLE weather        --> 要改的表（子表）
+ADD CONSTRAINT fk_weather_city  --> 给外键起个名字（随便起，好记就行）
+FOREIGN KEY (city)         --> 子表里哪个字段当外键
+REFERENCES cities(name);   --> 关联父表的哪个字段
+ON DELETE CASCADE;  --> 级联删除，就是当删除的城市的时候自动删除天气中的城市
+
+
+
+三》事务
+每执行一条 SQL，它自动帮你开启 + 提交事务。如果不写begin的话
+BEGIN;
+UPDATE accounts SET balance = balance - 100.00
+    WHERE name = 'Alice';
+SAVEPOINT my_savepoint;#保存点，
+UPDATE accounts SET balance = balance + 100.00
+    WHERE name = 'Bob';
+-- oops ... forget that and use Wally's account
+ROLLBACK TO my_savepoint;#回溯到指定的保存点
+UPDATE accounts SET balance = balance + 100.00
+    WHERE name = 'Wally';
+COMMIT;
+
+
+四》窗口函数：就是根据某个字段分组，当成一个窗口进行操作，聚合函数会输出多行，每行数据相同
+函数() OVER (
+    PARTITION BY 分组字段
+    ORDER BY 排序字段
+)
+
+这样比group by好一点，这个样能显示每一组中的其他数据，数据库不会报错，
+聚合函数的结果会显示在每一组每一行中字段
+SELECT depname, empno, salary, avg(salary) OVER (PARTITION BY depname ORDER BY salary DESC) FROM empsalary;
+select k1,k2,salary,avg(salary) over (partition by kx order by 排序) from table_name;
+
+SELECT salary, sum(salary) OVER () FROM empsalary;
+
+多个窗口函数
+SELECT sum(salary) OVER w, avg(salary) OVER w
+  FROM empsalary
+  WINDOW w AS (PARTITION BY depname ORDER BY salary DESC);
+
+五》约束
+检查约束：
+CREATE TABLE products (
+    product_no integer,
+    name text,
+    price numeric CHECK (price > 0)
+
+    CHECK (price > discounted_price)
+);
+
+
+非空：NOT NULL,
+唯一：product_no integer UNIQUE,自动会创建唯一索引
+主键：PRIMARY KEY，联合主键-就是只要就一个不同就算是不同的主键：PRIMARY KEY (a, c)
+
+
+六》索引：默认是b+树
+加索引
+CREATE INDEX name ON table USING HASH (column);
+联合索引：
+CREATE INDEX test2_mm_idx ON test2 (major, minor);
+唯一索引
+CREATE UNIQUE INDEX name ON table (column [, ...]) [ NULLS [ NOT ] DISTINCT ];
+
+
+事务的隔离级别：
+脏读
+一个事务读取了由另一个并发未提交事务写入的数据。
+
+不可重复读
+一个事务重新读取了之前读取过的数据，发现数据已被另一个事务修改（自初始读取以来已提交）。
+
+幻读
+一个事务重新执行一个返回满足搜索条件的一组行的查询，并发现由于另一个最近提交的事务而导致满足条件的行集发生了变化。
+
+分析sql语句：explain analys sql语句
+
+后续内容，大二深挖。
+

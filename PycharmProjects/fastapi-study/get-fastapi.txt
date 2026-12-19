@@ -1,0 +1,336 @@
+一》理解openapi    http://127.0.0.1:8000/docs
+api是接口：调用就返回结果，
+FastAPI 会根据你的代码自动生成交互式 API 文档，无需任何额外配置
+功能包括：
+自动展示所有 API 路径、参数、请求体等信息
+点击 "Try it out" 按钮，可以直接在浏览器中填写参数并调用 API
+点击 "Execute" 按钮，界面会与你的 API 通信，发送请求并展示返回结果
+
+这个文档有什么作用：
+开发调试：你可以直接在浏览器里测试你的 API，不需要借助 Postman 等工具
+自动同步：每次你修改代码，文档会自动更新，始终和代码保持一致
+团队协作：别人可以通过文档快速了解你的 API 有哪些接口、需要传什么参数
+客户端代码生成：基于 OpenAPI 标准，可以为多种语言自动生成客户端代码
+
+二》配置文件使用：
+在项目根目录创建 pyproject.toml 文件（fastapi只会自动识别这个名字，不然就指定
+fastapi dev --config py_myfirst_config.toml）
+写入 [tool.fastapi] 和 entrypoint = "你的模块:app对象名"
+之后直接运行 fastapi dev 即可，无需每次手动传路径
+
+例如：
+[tool.fastapi]
+entrypoint = 'create_fastapi.main:app'
+
+三》简单创建的案例：
+导入 FastAPI：from fastapi import FastAPI
+创建一个 FastAPI「实例」: app = FastAPI()
+写好路径和操作：
+路径就是 URL 中第一个 / 之后的部分
+用不同的路径来区分不同的功能和数据
+@app()
+操作：POST GET PUT DELETE  增查改删，但是强制要求实现这些功能，遵循 REST 风格的 API 设计规范
+
+@app.get("/")
+async def root():
+    return {"message": "Hello World"}
+操作之后写好处理的函数，也可以不用写async，写普通的
+写async的情况：函数内部要 await 异步库（数据库、HTTP、Redis、文件等）FastAPI。
+你的服务是 高并发、I/O 密集型（API 网关、数据查询、微服务）。
+希望单线程支撑数千连接，节省服务器资源。
+
+四》路径参数Restful风格
+@app.get("/items/{item_id}")
+async def read_item(item_id):
+    return {"item_id": item_id}
+
+就是在路径中直接写上参数，用f-string 的格式接受这个参数，路径中的值赋值到了这个item_id变量中了
+然后可以在下面的这个函数参数中直接使用
+
+Python 标准类型注解，声明路径操作函数中路径参数的类型
+async def read_item(item_id:int):
+写上这个注解，就会fastapi就会自动转化类型，如果无法转化，fastapi就会报错
+不需要手动 try/except，FastAPI 自动捕获验证错误
+
+
+自定义异常处理：
+@app.exception_handler(RequestValidationError)
+async def ex_handler(request,exc:RequestValidationError):
+
+通过 exc.errors() 可以拿到所有错误的详细信息（字段位置、错误原因等）
+通过 exc.body 可以拿到触发错误的原始请求体
+exc['loc'] exc['msg']
+
+#这个reqeust参数是获得请求的具体信息，比如ip，cookie等，比较底层
+一般来说fastapi一般帮你接收参数
+数据校验，fastapi用的是：pydantic
+参数的顺序是严格要求的，而且不能出现的同一个请求路径两个函数，应该是唯一的
+如果重复的，由于路径首先匹配，始终会使用第一个定义的。
+
+预设值：
+创建的是Enum实例类，继承了Enum和str，创建包含固定值的类属性，这些固定值是可用的有效值
+继承 str 后，API 文档（OpenAPI/Swagger）就能知道这些枚举值的类型是 string，
+从而能够正确渲染，让文档能够正确识别，自我更新
+
+路径参数中可以再包含路径，但是规范来说不推荐这么写
+如果包括路径的话：可以用路径转换器¶
+直接使用 Starlette 的选项声明包含路径的路径参数：
+/files/{file_path:path}不是做强制检查，
+除了那种类型无法转化的那种才会报错
+
+五》查询参数：就是   ？a=?&b=?....
+声明的参数不是路径参数时，路径操作函数会把该参数自动解释为“查询”参数。
+两种风格的传参数能够自动识别，而且可以一起使用
+
+可选参数：把默认值设为 None 即可声明可选的查询参数
+q: str | None = None
+路径参数在 FastAPI 中始终是必填的，无法作为可选参数，也就是说只有查询参数是可选的参数
+
+查询参数类型转换：
+bool类型可以有特殊的转化，
+如果在函数的参数声明中写了类型注解为bool，那么你的路径参数或者查询参数的值是1，True,true,yes,on都可以
+
+必选查询参数：如果要把查询参数设置为必选，就不要声明默认值，
+或者直接设置成路径参数
+
+六》请求体：
+使用 Pydantic 模型来声明请求体，
+由于get是获取数据所以最好不要带请求体，
+
+获取请求体：导入 Pydantic 的 BaseModel    from pydantic import BaseModel
+创建一个类，字段自定义，可选默认也自定义
+也就是说相当于前端用json发过来一个对象，被接收，如果参数名和json的参数名对不上，要么报错，要么就是默认值
+那么现在你就可以用前端写个html，js用axios绑定事件，dom编程，提交一个json，后端接收，进行处理item.name...
+如果你使用 PyCharm 作为编辑器，可以使用 Pydantic PyCharm 插件。
+json放在请求体中而路径参数放在路径中，
+两者互不干扰，你只需要在 URL 路径里写 /items/5，JSON 数据放在请求体里发送即可，路径参数就发表单吧
+
+七》查询参数和字符串校验  Query
+FastAPI 允许你为参数声明额外的信息和校验
+
+额外校验:就是加约束条件
+导入 Query 和 Annotated：
+from typing import Annotated
+from fastapi import FastAPI, Query
+
+async def read_items(q: Annotated[str | None, Query(max_length=50)] = None):
+只不过用Annotated包括了起来，指定了范围并且添加了Query的限制
+Query()，因为这是一个查询参数，Path()、Body()、Header() 和 Cookie()，
+它们也接受与 Query() 相同的参数。max_length=50这是一个属性，当数据无效时向客户端展示清晰的错误
+最小值的属性：min_length=3
+添加正则表达式：pattern="^..*$"
+如果你要一个必输入的值，那么就可以正常写就可以，如果路径参数和查询参数都没有的话就会报错
+
+如果查询参数中出现一个参数多次，有多个值可以在Annotated中声明一个list，可以接收为一个列表
+例如：http://localhost:8000/items/?q=foo&q=bar
+async def read_items(q: Annotated[list, Query()] = []):
+声明更多元数据：添加 title，description：
+async def read_items(
+    q: Annotated[
+        str | None,
+        Query(
+            title="Query string",
+            description="Query string for the items to search in the database that have a good match",
+            min_length=3,
+        ),
+    ] = None,
+):
+
+别名参数
+如果路径和参数名不同的话，可以起别名：也是Query的参数    alias = '路径中的参数名字'
+这样就可以避免严格的命名匹配
+
+自定义校验：
+使用自定义校验函数，该函数会在正常校验之后应用，
+可以在 Annotated 中使用 Pydantic 的 AfterValidator 来实现
+from pydantic import AfterValidator
+自定义的校验函数：
+def check_valid_id(id: str):
+    if not id.startswith(("isbn-", "imdb-")):
+        raise ValueError('Invalid ID format, it must start with "isbn-" or "imdb-"')
+    return id
+
+async def read_items(
+    id: Annotated[str | None, AfterValidator(check_valid_id)] = None,
+):
+AfterValidator表示在接收的时候py自己做类型校验之后在调用的函数
+此外还可以在这个之前调用：Pydantic 还有 BeforeValidator 等
+id.startswith（...）pydantic中判断是否是以制定的开头
+
+
+一个随机条目:
+比如有一个字典，那么item(),可以得到一个可迭代对象
+然后list接收，每个元素是（k,v）的元组，random.choice()随机取出一个元素
+然后用两个变量接收：
+id, item = random.choice(list(data.items()))
+
+八》路径参数和数据校验 Path
+from typing import Annotated
+from fastapi import FastAPI, Path, Query
+
+async def read_items(
+    item_id: Annotated[int, Path(title="The ID of the item to get")],
+    q: Annotated[str | None, Query(alias="item-query")] = None,
+):
+Path专门提供给路径参数的
+这些title等元数据值是不影响数据校验的，但是会完善openapi文档
+
+数据大小校验：int和float都可以
+ge greater and equal 大于等于
+le 大雨等雨
+gt 大雨
+lt 小雨
+
+async def read_items(
+    item_id: Annotated[int, Path(title="The ID of the item to get", ge=1)], q: str
+):
+
+九》查询参数模型的约束
+Pydantic 模型：
+from pydantic import BaseModel, Field
+class FilterParams(BaseModel):
+    limit: int = Field(100, gt=0, le=100)
+    offset: int = Field(0, ge=0)
+    order_by: Literal["created_at", "updated_at"] = "created_at"
+    tags: list[str] = []
+Field这个是模型内给字段属性加上的约束，Literal这个是给模型内限制具体的字段就是相当于枚举类
+
+禁止额外的查询参数：
+你可以使用 Pydantic 的模型配置来 forbid 任何 extra 字段
+model_config = {"extra": "forbid"}
+也就是说如果用户额外发送了某个字段，而又没有这个字段，fastapi是不会报错的，只会接收有的
+但是加上了这个字段就会主动报错
+
+
+十》请求体 Body
+请求体中的单一值，
+与使用 Query 和 Path 为查询参数和路径参数定义额外数据的方式相同，FastAPI 提供了一个同等的 Body
+async def update_item(
+    item_id: int, item: Item, user: User, importance: Annotated[int, Body()]
+):
+"importance": 5    请求体中也可以放一个
+Body 同样具有与 Query、Path 以及其他后面将看到的类完全相同的额外校验和元数据参数。
+
+
+嵌入单个请求体参数:特殊的 Body 参数 embed
+嵌套的请求体：
+{
+    "item": {
+        "name": "Foo",
+        "description": "The pretender",
+        "price": 42.0,
+        "tax": 3.2
+    }
+}
+async def update_item(item_id: int, item: Annotated[Item, Body(embed=True)]):
+
+如果想要接收集合用list,唯一的集合参数可以用这个set    tags: list[str] = []
+
+特殊的类型和校验：
+from pydantic import BaseModel, HttpUrl
+class Image(BaseModel):
+    url: HttpUrl
+    name: str
+
+url将被检查是否为有效的 URL，并在 JSON Schema / OpenAPI 文档中进行记录
+带有一组子模型的属性:images: list[Image] | None = None
+{
+    "images": [
+        {
+            "url": "http://example.com/baz.jpg",
+            "name": "The Foo live"
+        },
+        {
+            "url": "http://example.com/dave.jpg",
+            "name": "The Baz"
+        }
+    ]
+}
+深度嵌套模型:你可以定义任意深度的嵌套模型
+纯列表请求体:images: list[Image]
+无处不在的编辑器支持
+
+
+补充：
+uvicorn 路径.main:app --reload   响应式启动项目，
+
+设置cookie登录：
+cookie是会话级别的：
+第一次登录的时候服务器会返回一个cookie，有唯一的id,
+然后在此会话中每次登陆都会携带这个cookie，服务器根据你手中的cookie的session_id,
+就会自动判断有没有，自动登陆，不用重复手动登陆
+具体实现：
+首先第一次返回cookie，参数用的response.set_cookie(k =随意 ,v = id)
+然后把用户的信息，比如数据库中字段值（一个字典）再存入一个字典，形成嵌套字典
+之后每次请求的时候会先检查一遍这个ID在这个嵌套字典中的存不存在，根据这个id查的
+然后进行校验登陆实现cookie登陆
+@app.get("/items/")
+async def read_items(ads_id: Annotated[str | None, Cookie()] = None):
+    return {"ads_id": ads_id}
+表示从请求头中取出cookie中的ads这个属性赋值
+
+请求头，Header
+当前推荐用OAuth2 与 JWT，每次请求前端把token放入header中，后端获取请求头来进行校验
+@app.get("/items/")
+async def read_items(user_agent: Annotated[str | None, Header()] = None):
+    return {"User-Agent": user_agent}
+获取此次请求的请求头的属性
+必须使用 Header 声明 header 参数，否则该参数会被解释为查询参数。
+
+十一》当你需要接收表单字段而不是 JSON 时，可以使用 Form
+要使用表单，首先安装 python-multipart
+from fastapi import FastAPI, Form
+async def login(username: Annotated[str, Form()], password: Annotated[str, Form()]):
+跟Query一样的用法
+用处：
+OAuth2规范的一种使用方式（称为“密码流”）中，要求将 username 和 password 作为表单字段发送。
+一定要用post，放在请求体中的
+
+如果前端上传的是一个文件：
+from fastapi import FastAPI, File, UploadFile
+async def create_file(file: Annotated[bytes, File()]):
+async def create_upload_file(file: UploadFile):  （推荐）
+非常适合处理图像、视频、大型二进制等大文件，而不会占用所有内存。属性：
+filename：上传的原始文件名字符串（str），例如 myimage.jpg。
+content_type：内容类型（MIME 类型 / 媒体类型）的字符串（str），例如 image/jpeg。
+file：SpooledTemporaryFile（一个 file-like 对象）。
+获取文件内容contents = await myfile.read()
+
+多文件上传：声明一个由 bytes 或 UploadFile 组成的列表（List）：
+
+十二》处理错误：
+
+通常要返回 4XX（400 至 499）HTTP 状态码。
+向客户端返回 HTTP 错误响应，可以使用 HTTPException
+from fastapi import FastAPI, HTTPException，只能 raise
+raise HTTPException(status_code=404, detail="Item not found")
+
+自定义异常处理器，就是专门处理异常的方法：
+自定义一个异常：
+class UnicornException(Exception):
+    def __init__(self, name: str):
+        self.name = name
+
+然后写一个处理方法，加上装饰器，当抛出这个异常的时候，自动会被这个函数捕获
+@app.exception_handler(UnicornException)
+async def unicorn_exception_handler(request: Request, exc: UnicornException):
+    return JSONResponse(
+        status_code=418,
+        content={"message": f"Oops! {exc.name} did something. There goes a rainbow..."},
+    )
+fastapi内部有自己的异常，你可以重写覆盖他们
+
+
+如果需要接收json兼容的对象：
+from fastapi.encoders import jsonable_encoder
+jsonable_encoder（）
+
+
+
+
+
+
+
+
+
+

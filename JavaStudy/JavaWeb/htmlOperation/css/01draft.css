@@ -1,0 +1,21 @@
+.shapeClass{
+    border:solid rgb(33, 197, 170);
+    width:200px;
+    height:200px;
+}
+.wordClass{
+    font-size: 40px;
+    font-family: "隶书";
+    color: navy;
+}
+.divClass{
+    margin:10px 20px ;
+    padding:10px;
+}
+.isFloat{
+    float: right;
+}
+.position{
+    position: relative;
+
+}

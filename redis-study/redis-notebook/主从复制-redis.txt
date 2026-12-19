@@ -1,0 +1,65 @@
+一》what's 
+生产中经常就是用主机和多个从机进行
+
+分为主机和从机，主从备份，master以写为主，而lsave以读为主
+当master有变动的时候就会自动进行备份，是异步行为
+
+可以实现读写分离，从机可以当作备份，提高高并发的能力
+
+二》操作：配从库不配主库
+你有三台主机，配置两台，挂到最后一个台上，就成了一主两从
+
+master需要设置密码，从机需要配置maseterpath来设置校验密码，否则master就会拒绝从机
+
+基础操作命令：
+info replication 可以查看复制节点和主从关系的配置信息
+配置文件中：replicaof 主库id 主库端口 一般写在从机的配置文件中
+
+slave 主库ID 主库端口 每次与master断开后需要重新连接除非已经写进配置文件中了
+那么如果该数据库已经是某个主机的从库那么会断开，转而与新的数据库进行连接
+slave no one 不成为从机，自立为王
+
+具体模拟可以用docker，生产常用
+首先用docker创建主机 ：docker run -d --name redis-master -p 6379:6379 redis:latest
+再创建两个从机 
+docker run -d --name redis-slave1 -p 6380:6379 --link redis-master:master redis:latest redis-server --replicaof master 6379
+docker run -d --name redis-slave2 -p 6381:6379 --link redis-master:master redis:latest redis-server --replicaof master 6379
+
+
+这个-p 6380:6379是告诉电脑可以用代码通过6380这个端口号访问这个从机的redis
+--link redis-master: master这个是给主机的ip起别名,
+redis:latest告诉docker，需要创建一个有redis的容器而且是最新版的
+redis-server --replicof master 6379 认ip为master的机器为主机 语法就是--replicof ip port
+
+
+总结就是 创建容器 映射端口 为主机的ip起别名 告诉这个容器创建好了要有redis服务，成为master的从机
+
+用docker分别连接主机和从机：
+docker exec -it redis-master redis-cli 
+docker exec -it redis-slave1 redis-cli
+
+docker exec是要让docker在现有的容器中选择执行任务，
+-it是让容器中的输出内容可以显示在你的电脑上
+然后是选择容器，写容器名字，最后是要执行的动作
+
+如何查看容器的日志：
+docker logs redis-master
+
+从机的读取完全不会影响主机，从机上不可以进行写操作
+从机shutdown了主机进行修改，从机再次启动的话不会掉队
+主机shutdown了从机没有机会上位，主机重启后还是主机身份不变，在主机shutdown的期间，从机会原地待命
+
+
+改换门庭： slaveof 主机ip 主机端口号 这个是临时的更换的，下次重启的时候还是原来的主机
+如果想要永久换老大，就直接删了这个从机，重新创建一个新的从机，反正没什么影响，这就是docker的好处独立干净，快速部署
+
+
+docker 开启容器：docker start redis-master redis-cli 
+docker 关闭容器： docker stop reids-master 
+
+slave可以进行传递，一个从机可以是另个从机的主机，有效减轻主master的压力
+
+
+
+
+

@@ -1,0 +1,121 @@
+
+一》怎么在python中连接redis:
+使用python官方推荐的库redis-py
+首先安装依赖
+
+实际开发中我们使用连接池：极大的复用网络连接，提高代码的并发性能
+import redis
+redis_pool = redis.ConnectionPool(
+    host = 'localhost',
+    port = 6379,
+    db = 0
+    decode_responses=True, # 【核心】自动将 Redis 返回的 bytes 字节流转换为 Python 字符串
+    max_connections=50     # 连接池最大连接数
+)
+# 2. 拿到一个 Redis 客户端实例
+r = redis.Redis(connection_pool=pool)
+
+二》各种数据类型的增删改查：
+string:
+增改：r.set('username','zhangsan',ex=3600)ex是过期时间
+查：r.get('user:1001')
+删除：r.delete('user:1001')
+
+Hash:
+要有一个字典类型的变量 mapper = {'name':'zhangsan','age':18,'gender':'man'}
+增改：r.hset('user:1001',mapping = mapper)
+查：指定获取某个字段： name = r.hget('user:1001','name')
+获取整个字典： user1 = r.hgetall('user:1001')
+删除某个字段：r.hdel('user:1001','gender')
+
+List：
+从右侧推入数据r.rpush('user:1001','hello')
+查：遍历r.lrange('user:1001',0,-1)
+改：r.ltrim("user:1001:chat", -100, -1)
+
+set:r.add('user:1001','name','age','gender')
+is_exist = r.sismember("user:1001:tags", "RAG") # 返回 True/False
+all_value= r.smembers("user:1001:tags")
+
+三》主从哨兵集群
+docker和python搭配使用：
+首先在docker中配置好容器使用需要的模式，运行容器，然后在python代码中使用对应的函数，进行操作
+这三个模式都是需要连接多个连接池：每个连接池代表一台机器，端口号按照配置文件对应的去写就可以进入容器，
+拿到redis客户端对象
+
+
+当主节点挂了，哨兵会选举新主。Python 代码绝不能死连固定的 IP，而是要找哨兵询问“谁是当前的主节点”。
+from redis.sentinel import Sentinel
+# 1. 告诉 Python 所有哨兵的地址
+sentinel = Sentinel([('127.0.0.1', 26379), ('127.0.0.1', 26380)], socket_timeout=0.1)
+# 2. 通过哨兵集群，自动获取当前的 Master 节点并建立连接（"mymaster" 是你在哨兵配置文件里起的名字）
+master = sentinel.master_for('mymaster', socket_timeout=0.1, decode_responses=True)
+slave = sentinel.slave_for('mymaster', socket_timeout=0.1, decode_responses=True)
+# 3. 业务代码使用（哪怕主节点挂了，master 实例也会自动漂移连到新主上）
+master.set('key', 'value') # 写操作
+data = slave.get('key')    # 读操作
+
+
+
+在 Cluster 集群下，数据分散在不同的 Data Node 上。你需要引入专门的集群客户端，
+它会自动帮你做路由（通过 CRC16 算法计算槽位）。
+from redis.cluster import RedisCluster
+# 只需要提供集群中任意一个或多个活跃节点的地址，客户端会自动发现整个集群的拓扑结构
+startup_nodes = [{"host": "127.0.0.1", "port": "7001"}, {"host": "127.0.0.1", "port": "7002"}]
+# 初始化集群客户端
+rc = RedisCluster(startup_nodes=startup_nodes, decode_responses=True)
+
+# 像使用单机 Redis 一样直接使用，它会在后台自动把命令发送到对应的分片服务器上
+rc.set("foo", "bar")
+print(rc.get("foo"))
+
+
+四》代码注意：
+坚决不用 keys() 命令，改用生成器 scan_iter()
+for key in r.scan_iter(match="user:profile:*", count=100):
+    print(key)
+
+
+使用 Pipeline（管道）进行批量网络优化
+# 开启管道
+pipe = r.pipeline()
+# 批量把命令塞进传送带，此时并没有发送给网络
+for i in range(1000):
+    pipe.set(f"bulk:key:{i}", f"value_{i}")
+# 最终一次性打包发送并执行，1000 次网络请求变成 1次！
+results = pipe.execute() 
+
+
+
+
+
+
+布隆过滤器
+from pybloom_live import ScalableBloomFilter, BloomFilter
+
+# 1. 创建一个定长的布隆过滤器（预估存 10 万个 Key，误判率设为 0.1%）
+# 误判率越低，Python 内部生成的位数组（Bit维）就越大，占内存稍多一点
+bf = BloomFilter(capacity=100000, error_rate=0.001)
+
+# 2. 往过滤器里塞数据（比如把 MySQL 里现有的有效用户 ID 放进去）
+valid_users = [1001, 1002, 1003, 1004]
+for user_id in valid_users:
+    bf.add(f"user:{user_id}")
+
+# 3. 模拟高并发网络请求拦截（防缓存穿透）
+def get_user_profile(user_id):
+    key = f"user:{user_id}"
+    
+    # 核心拦截器：如果布隆过滤器说“绝对没有”
+    if key not in bf:
+        print(f"【Python 拦截】ID {user_id} 绝对不存在！直接拒绝查 Redis 和 MySQL")
+        return None
+        
+    # 如果说“可能存在”，才允许去查缓存或进库
+    print(f"【通过】ID {user_id} 可能存在，允许继续向下访问...")
+    return "真实数据"
+
+# 测试一下
+get_user_profile(9999)  # 瞬间被拦截，根本不会惊动数据库
+get_user_profile(1001)  # 顺利通过
+

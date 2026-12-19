@@ -1,0 +1,157 @@
+一》并发✅
+并发：对于某个瞬间cpu只在执行一个任务：
+并行：多个cpu可以是真的在执行多个任务
+同步：sync
+进程和线程：一个应用程序对应的就是一个进程，不同的进程之间都有独立的内存空间
+单进程的局限，一个线程崩溃了，可能对应的整个进程都崩溃了其他的线程都崩溃
+线程是进程内部的执行单元，同一个进程中，多个线程共享进程的资源
+二》主进程——子进程相对的概念，a->b->c ✅
+得到当前进程的pid和父进程的pid    os.getpid()  os.getppid()
+三》多进程创建 ✅
+引入模块 from multiprocessing import Process
+p1 = Process(target = func)
+开启的是异步进程，所以才能够多进程并发
+创建进程的方法用process方法传入target这个参数，参数是一个方法,如果有参数就传入args这个参数 args = (1,2,34,55)
+用start方法就会申请一个进程然后开始执行，开始进程了，一定要写if __name__ == __main__:
+底层逻辑：首先主进程执行，定义了任务，然后执行到p1.start(),然后p1会先去定位到这个要执行的任务，创建出一个子进程出来，去这个文件中找（其实就是重新执行一遍）
+然后又会碰到这个p1.start(),所以要设置这个__name__ == __main__防止子进程继续进入这个p1.start()无限循环，然后找到了子进程再去执行，一共两个进程
+
+Process的参数：target目标任务，name 是进程的名字
+import current_process     current_process（）.name可以再当前子进程中获取名字
+args 传递的是位置参数，kwargs传递是关键字参数
+daemon：标记是否为守护进程
+四》锁✅
+引入from multiprocessing import Lock
+lock = Lock()
+进程传入的参数有一个lock对象，然后锁的两种使用：1， lock.acquire(),lock.release()要释放锁，不然也会占用资源
+2,缩进结束后自动释放锁，这种写法就算是抛出异常也会正常释放锁
+with lock:锁不需要返回值#
+    ...
+多次上锁：用的是RLock,上几次锁就要解开几次
+
+join方法：
+阻塞当前的进程，主进程中等到这个进程执行完毕后再去执行其他的进程，阻塞的是join所在的进程，调用的是所等待的进程
+如果在主线程中join是在阻塞主进程不要执行后面的代码了，但是开启的子进程还会继续执行
+join（5）阻塞5s
+terminate方法
+强制终止一个进程，p1.terminate()只是申请，不一定会立刻，可以用join等他彻底终止了，查看这个p1是否还存在p1.is_alive
+start()之后并不会立刻执行线程，因为是异步的，所以会先执行后面的代码
+强制终止的时候不会触发finally
+
+五》守护进程:  ✅ 依附主进程存在的进程，主进程关闭就必须关闭
+设置Process(target = ...,daemon = True)就相当于一个守护进程
+如果用的是join,那么主进程会等待守护进程
+主进程的销毁流程：首先销毁所有的守护进程，然后再看看还有没有其他的子进程，如果有则等待，没有才销毁
+进程之间是不共享变量的，但是一些特殊可以跨进程共享的的
+六》队列✅
+先进先出，引入模块，from multiprocessing import Queue
+创建队列 ： qe = Queue(size),size可选，表示最多有几个元素
+put方法放入数据，get方法取出数据，empty判断是否为空，full()判断队列是否满了，q1.qsize()获取队列的长度
+队列具备等待模式
+当队列已经满了，那么就会等待（阻塞），等待别人调用get方法取走一个元素
+put(value,timeout = ...)最多等待秒数 ，
+put_nowait(value)如果满了就不会等待模式，而是直接抛出异常,等价于put(value,block = Flase)
+get（）如果读取超过了，也会等待模式，其他方法属性跟put一样
+
+队列可以实现线程间的通信：
+需要写一个放入数据和取出数据的方法
+七》通过继承Process类创建进程：
+必须重写run()方法，然后调用的时候必须调用这个start方法才是多进程，因为这个start会先申请一个新的进程，然后再调用run
+
+90% 的情况 → 直接用 Process(target=函数) 最简单！
+只有复杂项目、需要封装更多功能时 → 才继承 Process 类
+
+八》进程池：
+引入模块：from concurrent.futures import ProcessPoolExecutor
+用submit提交任务，用shutdown等待任务完成
+ProcessPollExecutor(3)最多有三个进程，返回一个池子，
+executor.submit(work,参数1，参数2)提交任务不会阻塞主进程
+executor.shutdown(wait = True)wait = True 是说会阻塞所在的线程
+池不再接受新的 submit() 任务
+阻塞当前线程，等待所有已提交任务执行完毕
+任务全部完成后，销毁池里的进程 / 线程，释放资源
+
+如何得到子进程的返回值：submit返回的对象是一个future对象：
+那么由于是异步的，所以会不堵塞，直接执行后面的代码，所以结果是可能得不到的，调用这个future.result()方法得到返回值，
+但是这个会堵塞主进程
+as_completed:按照完成顺序获取结果
+as completed:
+for f in as_completed(futures):
+
+add_done_callback()为任务添加完成时的回调函数，执行完了就自动会调用这个方法
+add_done_callback(func1)
+
+使用map方法批量提交任务，map方法是阻塞的并且得到结果的顺序与任务分配的顺序是一致的
+res = executor.map(work,[几个任务几个参数])
+res是一个生成器，如果想看生成器的内容，那么就会阻塞，阻塞完毕后，遍历的顺序是提交的顺序
+自动回收with ProcessPoolExecutor(3) as executor：
+        离开代码块的时候会自动回收进程，释放资源
+
+九》线程：
+每个主进程中都有一个主线程
+引入： from threading import get_native_id,查看线程的id直接调用就可以了
+引入线程类from threading import Thread
+语法跟进程一模一样，t1 = Thread(target = ....)   t1.start()
+if __name__ == __main__: 这时候代码是跑在主进程的主线程中
+cpu在线程之间切换速度非常快，但是在进程之间不那么快，也可以继承创建线程，在__init__中传入锁
+线程池：
+from concurrent.future import ThreadPoolExecutor
+as_completed是按照执行完毕的顺序得到结果，
+add_done_callback是当任务完成的时候自动调用这个函数
+executor.map(work,【参数1，参数2】)如果是没有参数就传入[None]*n
+
+十》GIL锁:无论有几个核心，只允许一个线程执行python代码，
+为什么要用GIL：如果引用计数的修改可能会增加线程安全问题,本质是并发不是并行
+CPU 密集型任务：多线程 ≈ 单线程，甚至更慢（线程切换开销）。
+IO 密集型任务：多线程几乎不受影响，因为 IO 时会释放 GIL。视频编码，数据处理，模型训练
+CPU 密集型 → 用 multiprocessing 多进程。文件io,数据库操作，网络请求
+IO 密集型 → 用多线程 /asyncio 协程。
+把核心计算移到 C 扩展（如 NumPy、PyTorch 底层），它们会释放 GIL
+GIL 不是 Python 语言的问题，是 CPython 解释器 的实现问题。
+
+十一》协程：是一种可以被挂起而且之后还可以恢复执行的函数，针对于线程的
+这个不由操作系统提供，而是由用户设计的：
+底层机制：事件循环——>不断查看这些代码，如果遇到io操作就挂起因为需要时间，但是cpu会继续执行剩下的没有io操作的代码
+
+使用async修饰的函数就是协程函数
+调用协程函数得到的对象就是协程对象，调用这个协程函数并不会执行协程函数中的逻辑
+引入import asyncio
+result = asyncio.run(协程对象)
+创建了一个事件循环：包装成了一个任务交给事件循环，启动事件循环
+
+await()挂起暂停当前线程的执行，然后执行await后面(同一行)的代码，等待这个代码执行完毕了，才会执行下一行代码
+执行await得代码分为两种情况：
+1，如果包含io或者await等不需要cpu的操作，就会交给事件循环调度
+如果不包含io,那么就会还会继续执行，然后不会交给事件循环那么就会继续调度或者超时交给下一个任务
+io用这个协程，cpu用多进程，当await的操作执行完了，就会继续从这个任务的进度开始继续执行
+await后面只能写：协程对象，Future对象，Task对象
+IO 密集 → 协程 → 不用池
+CPU 密集 → 进程池 → 必须用池，自动调度执行其他任务，所以省的用池了
+asyncio.sleep()模拟io操作休眠
+多个任务的同步执行
+写一个 async def 函数
+里面写任务本身的逻辑
+调用它 → 得到一个 协程对象
+这东西还没开始跑
+把协程对象交给事件循环（asyncio.run / asyncio.gather）
+事件循环去执行它里面的代码，异步执行 = 单线程内的并发
+
+asyncio.create_task(work())会把这个协程对象包装成一个任务，并且注册到事件循环中，这几个任务已经开始并发跑了，
+让出线程，等待 task1 完成，事件循环继续调度其他已经在跑的任务
+直到 task1 自己的逻辑（比如 await asyncio.sleep(2)）执行完毕
+拿到 task1 的返回值，等 task1 跑完后，main 协程恢复执行
+如果是多个任务的话，可以批量注册gather(task1,task2...)
+其实受到GIL锁的限制，线程不如协程性能好
+
+asyncio.run()
+最外层调用
+启动异步事件循环
+只能用一次
+
+asyncio.create_task()
+在异步函数内部用
+用来并发执行多个任务
+可以用很多次
+
+
+

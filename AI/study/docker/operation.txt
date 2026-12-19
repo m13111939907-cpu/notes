@@ -1,0 +1,53 @@
+
+一》docker 存储，文件映射
+为什么要有这个，因为如果要修改容器的内部的数据是不方便的的需要层层去找，而且没有方便的编辑工具
+docker提供了目录挂载：
+在启动容器的时候使用： docker run -d --name nginx_test -p 80:80 -v 目录路径 nginx
+卷映射是同一放在docker中进行管理文件的映射，就是不写路径直接写名字：container中文件的路径
+
+
+二》docker 网络
+如果想要容器之间相互访问就需要容器在同一个网络之中
+创建的容器之间自动会添加到一个网络之中，比如ip:172.17.0.2
+容器直接可以用这个ip相互访问，你的电脑可以用 localhost:端口 访问容器
+可以用容器名字当作域名，docker会自动解析名字为域名
+
+正式项目中应该自定义一个网络，docker network create my-net
+启动容器的时候应该加入这个网络：也就是在参数中加一组 --network net-name
+docker run -d --name neo4j --network my-net neo4j
+docker run -d --name myapp --network my-net myapp
+
+
+三》docker compose
+是一个批量启动容器的命令：
+要求需要有配置文件且名字写死，一个目录只能有一个： docker-compose.yml
+启动命令 docker-compose up -d
+
+配置文件具体怎么写：
+version: '3'
+
+services:
+  # 第一个容器：nginx
+  web:
+    image: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./app:/usr/share/nginx/html
+
+  # 第二个容器：redis
+  redis:
+    image: redis:7-alpine
+
+  # 第三个容器：mysql
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+
+docker-compose down一键停止
+注意： 必须要在有docker-compose.yml的目录下进行操作
+
+
+
+

@@ -1,0 +1,40 @@
+中间件
+中间件”是一个函数，它会在每个特定的路径操作处理每个请求之前运行，也会在返回每个响应之前运行
+要创建中间件，你可以在函数的顶部使用装饰器 @app.middleware("http")
+
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    ...请求处理之前的逻辑，
+    response = await call_next(request)
+    ...处理之后的逻辑
+    return response
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

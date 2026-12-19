@@ -1,0 +1,31 @@
+一》多个路径
+MATCH (p1:Person {name: 'Alice'})-[*..3]-(p2:Person)
+WHERE p1 <> p2
+RETURN p1, p2
+
+这里[*..3]表示的是0到3闭区间层的关系，也就是最多可以经过三层关系，p1能够找到p2
+p1 <> p2表示p1和p2 不是同一个节点
+
+二》查询路径最短的：可以使用shortestPath函数
+
+MATCH (p1:Person {name: 'Alice'}), (p2:Person {name: 'Bob'})
+MATCH path = shortestPath((p1)-[*]-(p2))  --这个函数返回的是路径关系
+RETURN path
+
+三》查询指定关系的路径
+MATCH path = (p1:Person {name: 'Alice'})-[r:FRIEND_OF*..3]-(p2:Person)
+WHERE p1 <> p2
+RETURN path
+
+四》ALL
+MATCH path = (p1:Person {name: 'Alice'})-[*..3]-(p2:Person)
+WHERE p1 <> p2
+AND ALL(n IN nodes(path) WHERE n:Person)
+RETURN p1, p2
+
+ALL是一个断言函数： 只有当指定的所有的节点都满足where的条件的时候才会返回true否则直接false
+对应还有ANY是只要有一个对就是true
+
+
+
+

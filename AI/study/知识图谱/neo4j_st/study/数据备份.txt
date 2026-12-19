@@ -1,0 +1,20 @@
+执行数据备份：
+一》先停掉容器
+二〉然后用docker执行备份命令：
+docker run --rm \
+  -v /home/project/neo4j/data:/data \
+  -v /home/project/neo4j/backups:/backups \
+  neo4j:latest \
+  neo4j-admin database dump neo4j --to-path=/backups/neo4j_backup_2026.dump
+
+解释相当于又启动了一个容器执行了命令，把neo4j的容器数据备份了一份放在宿主机下面了
+
+如何使用这个备份文件恢复数据：
+一》停下现在的容器
+二〉执行恢复命令：
+docker run --rm \
+  -v /home/project/neo4j/data:/data \
+  -v /home/project/neo4j/backups:/backups \
+  neo4j:latest \
+  neo4j-admin database load neo4j --from-path=/backups/neo4j_backup_2026.dump --overwrite-destination=true
+  

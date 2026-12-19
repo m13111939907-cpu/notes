@@ -1,0 +1,11 @@
+docker 命令部署容器：
+docker run \
+--name neo4j \
+-p 7474:7474 \
+-p 7687:7687 \
+-e NEO4J_AUTH=neo4j/password \
+-d neo4j
+
+这里初始用户名必须是neo4j,密码应该八位以上
+
+然后打开localhost:7474 进入交互界面

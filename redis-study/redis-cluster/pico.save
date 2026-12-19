@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  node1: &redis
+    image: redis:7-alpine
+    network_mode: "host"
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7001"]
+  
+  node2:
+    <<: *redis
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7002"]
+
+  node3:
+    <<: *redis
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7003"]
+
+  node4:
+    <<: *redis
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7004"]
+
+  node5:
+    <<: *redis
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7005"]
+
+  node6:
+    <<: *redis
+    command: ["redis-server", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--appendonly", "yes", "--port", "7006"]

@@ -1,0 +1,85 @@
+version: '3.8'
+
+networks:
+  redis-net:
+    driver: bridge
+
+services:
+  # --- 主节点 ---
+  redis-master:
+    image: redis:7.0
+    container_name: redis-master
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    networks:
+      - redis-net
+
+  # --- 从节点 1 ---
+  redis-slave1:
+    image: redis:7.0
+    container_name: redis-slave1
+    # 核心命令：--replicaof 主节点名 主节点端口
+    command: redis-server --replicaof redis-master 6379 --appendonly yes
+    ports:
+      - "6380:6379"
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+  # --- 从节点 2 ---
+  redis-slave2:
+    image: redis:7.0
+    container_name: redis-slave2
+    command: redis-server --replicaof redis-master 6379 --appendonly yes
+    ports:
+      - "6381:6379"
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+  # --- 哨兵 1 ---
+  redis-sentinel1:
+    image: redis:7.0
+    container_name: redis-sentinel1
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    ports:
+      - "26379:26379"
+    volumes:
+      - ./sentinel/sentinel1.conf:/usr/local/etc/redis/sentinel.conf
+    depends_on:
+      - redis-master
+      - redis-slave1
+      - redis-slave2
+    networks:
+      - redis-net
+
+  # --- 哨兵 2 ---
+  redis-sentinel2:
+    image: redis:7.0
+    container_name: redis-sentinel2
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    ports:
+      - "26380:26379"
+    volumes:
+      - ./sentinel/sentinel2.conf:/usr/local/etc/redis/sentinel.conf
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+  # --- 哨兵 3 ---
+  redis-sentinel3:
+    image: redis:7.0
+    container_name: redis-sentinel3
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    ports:
+      - "26381:26379"
+    volumes:
+      - ./sentinel/sentinel3.conf:/usr/local/etc/redis/sentinel.conf
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net

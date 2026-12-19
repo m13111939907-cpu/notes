@@ -1,0 +1,131 @@
+一》PostgreSQL是一种关系型数据库管理系统（RDBMS）
+表被分组到数据库中，由单个PostgreSQL服务器实例管理的全部数据库的集合，组成了一个数据库集簇
+
+二》创建：
+创建库：
+createdb 库名
+
+
+创建表：
+创建一个新表：
+CREATE TABLE weather (
+    city            varchar(80),
+    temp_lo         int,           -- 低温
+    temp_hi         int,           -- 高温
+    prcp            real,          -- 降水量
+    date            date
+);
+real是单精度的浮点数
+double是双精度的
+interval是存：时间长度（如 2 小时、3 天、1 个月、5 年）
+point是存储：二维坐标点（x, y）大小：16 字节（x、y 各占 8 字节双精度浮点数）
+
+DROP TABLE tablename;删除表
+
+增加数据：
+insert into table_name(k1，k2...) values(v1,v2...)
+例子：INSERT INTO weather VALUES ('San Francisco', 46, 50, 0.25, '1994-11-27');
+INSERT INTO cities VALUES ('San Francisco', '(-194.0, 53.0)');  坐标
+这样显示执行插入的数据的顺序，可以在插入时候忽略某些字段跳过，满足需求
+
+
+copy命名（重要）：
+两大用法：
+COPY TO → 把表导出成 csv /txt 文件
+COPY FROM → 把文件导入到表里
+
+导出到一个excel文件中
+\copy users TO '/Users/你的名字/Desktop/users.csv' WITH (FORMAT csv, HEADER, ENCODING 'UTF8');
+导入数据库的表中
+\copy users FROM '/Users/你的名字/Desktop/users.csv' WITH (FORMAT csv, HEADER, ENCODING 'UTF8');
+
+HEADER是表示第一行是字段名（导入时会跳过）
+如果是一个text文件，如果要导入的话，这个文本文件相邻字段之间必须用一个制表符号分隔
+
+三》查询：select ... from table_name ;
+
+跟mysql一样的
+SELECT city, (temp_hi+temp_lo)/2 AS temp_avg, date FROM weather;
+as写别名，where写判断条件,判断坐标用 WHERE location ~= point(-194,53)
+
+排序：SELECT * FROM weather ORDER BY city;
+去重查询：SELECT DISTINCT city FROM weather;
+写sql的顺序是：
+SELECT
+FROM
+JOIN
+ON
+WHERE
+GROUP BY
+HAVING
+ORDER BY
+LIMIT
+
+
+
+执行的顺序是：
+1. FROM / JOIN / ON
+先确定从哪张表、哪几张表拿数据
+2. WHERE
+先过滤行（去掉不要的数据）
+3. GROUP BY
+把数据分组
+4. HAVING
+过滤分组后的数据
+5. SELECT
+最后才查要显示的字段
+6. DISTINCT
+去重
+7. ORDER BY
+排序
+8. LIMIT
+取前几条
+
+七种join
+1，交集：
+select * from t1 inner join t2 on t1.name = t2.name;
+2.左全：
+select * from t1 left join t2 on t1.name = t2.name ;
+3.右全：
+select * from t1 right join t2 on t1.name = t2.name ;
+4.左外：
+select * from t1 left join t2 on t1.name = t2.name where t2.name is NULL;
+5.右外：
+select * from t1 right join t2 on t1.name = t2.name where t1.name is NULL;
+6.左右外：
+select * from t1 full outer join t2 on t1.name = t2.name where t1.name is NULL or t2.name is NULL;
+7.并集：
+select * from t1 full outer join t2 on t1.name = t2.name
+
+如果给表起别名，要在from中
+
+
+
+
+四》一个聚合函数从多个输入行中计算出一个结果
+count（计数）、sum（和）、avg（平均值）、max（最大值）和min（最小值）
+
+因为where是判断的时候单条数据，所以不能用这个聚合函数
+
+子查询：SELECT city FROM weather
+    WHERE temp_lo = (SELECT max(temp_lo) FROM weather);
+
+相关子查询的核心特征：子查询里必须用到外层表的字段
+
+模糊查询：WHERE city LIKE 'S%'以s开头的%表示模糊
+
+
+
+五》更新数据：
+UPDATE weather
+    SET temp_hi = temp_hi - 2,  temp_lo = temp_lo - 2
+    WHERE date > '1994-11-28';
+
+
+
+六》删除数据：
+DELETE FROM weather WHERE city = 'Hayward';
+如果没有一个限制，DELETE将从指定表中删除所有行，把它清空。系统不会请求确认就执行此操作！
+
+
+

@@ -1,0 +1,43 @@
+一》了解docker
+docker是干什么的：
+如果你要进行开发那么开发的时候需要配置一系列的环境，而且你电脑自带的环境需要进行切换，那么docker可以直接创建一个新的环境，
+与外部的环境进行隔离，环境不会冲突，从而便于开发，
+
+安装了docker引擎的叫做主机，有一个客户端叫做docker-cli
+docker内置应用市场，mysql postgre redis 等应用配置，叫做镜像
+比如 docker pull redis
+容器之间是独立的，如果其中一个容器的应用崩溃了不会占用其他的容器的内存，
+容器是vm级别的，但是操作系统的内核是共享的，其他是独立的，自己有自己的，所以是要比虚拟机轻的多
+
+docker 命令
+一》镜像操作命令：
+检索镜像： docker search
+下载： docker pull
+列表： docker images
+删除： docker rmi
+
+二》容器操作命令：
+docker run ：运行容器，如果没有这个容器就自动创建这个容器,一个容器只能有一个镜像，在创建容器的时候可以指定参数:
+比如：docker run -d --name redis-container redis:latest,
+这个终端的线程就用来运行这个容器，加上-d就可以在这个终端线程中继续
+端口映射，比如用外部的端口最终是运行的这个容器的端口，如果想要外部访问的话一定要要暴露端口
+栗子： docker run -d --name redis_test -p 88(外):80(内) redis:latest
+docker ps： 查看正在运行的容器 docker ps -a 就可以看到所有的容器包括已经停止的
+docker stop id/name：停止运行容器
+docker exec 命令： 进入容器执行命令
+docker rm : 删除，应该先停止容器再去删除，或者用-f强制删除
+docker start id/name: 关闭的容器重新启动
+三》保存镜像
+docker commit 当前容器名 镜像名：把容器提交一个镜像
+docker save -o 名字 镜像名字：把这个镜像打包成一个具体的文件，
+docker load -i 文件的路径： 别人加载这个镜像，再启动容器
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,72 @@
+一》模块✅
+一个.py文件就是一个模块， 通常包括类函数变量很多内容，通常把实现一个特定功能的代码放在同一个模块中
+优点：提高可维护性和可复用性，避免命名冲突
+模块的分类：标准库模块，自定义模块，第三方模块
+二》导入模块：✅
+1，import 模块名
+2，import 模块名 as 别名
+3，from 模块名 import 具体内容1，具体内容2，具体内容3...
+4，from 模块名 import 具体内容1 as 111，具体内容2 as 222，
+5，from 模块名 import *（不推荐，因为起不了别名）
+
+如果导入的有同名的函数，那么后写的会覆盖掉前面的，可以用起别名的方式解决
+如果有包时：
+同包时： from . import xxx 表示当前目录下导入xxx,
+from .. import xxx 表示上级目录下导入xxx
+
+限制引入的内容：
+在python模块中直接写__all__=('xxx','yyy'),但是只能限制import*这种形式的
+
+__name__是每个模块自己的内置变量：如果作为主程序运行值就是__main__
+import module :会加载并执行一次模块文件
+
+用处：当是测试代码的时候可以用这个if __name__ == __main__:
+                                执行这个测试的内容，这样也不影响如果说要被引入其他的模块
+三》标准库模块：✅
+多种模块可以查文档
+常用的模块：
+1，copy拷贝
+2，os文件系统的操作
+3，random
+4. time
+5, sys   python 解释器相关的
+6，math数学相关的
+
+os.mkdir('dd')当前目录下创建文件夹
+random.choice(list)会随机返回一个元素
+random.shuffle（list）洗牌顺序
+0~1 小数 → random()
+a~b 整数 → randint(a,b)
+time.sleep(2)休眠秒数
+time.strftime('%H:%M:%S')按照格式输出当前时间
+math.sqrt(num)
+内置模块是用c语言写的：time,sys,math
+其他的是用python写的
+四》包和第三方模块：✅
+包中放的是模块
+那么导入就是import 包名.模块名
+还可以from 包名.模块名 import ....
+from 包名 import 模块名
+
+__init__.py是包的初始化文件在包被导入的时候会自动调用
+可以编写一个初始化的逻辑，只要引入的是这个包中的内容就会触发，
+可以在__init__.py中import导入module1，
+那么被导入的时候只要导入的这个包的内容就会自动导入module1，相当于是包域通用
+只导入包，Python 不会自动扫描文件夹里有哪些 .py 文件。只是加载了 __init__.py
+没有加载 module1.py，所以包不知道自己有 module1，需要手动导入模块
+引入子包，import fatherPackage.sonPackage.module
+直接在软件包的地方向虚拟环境安装第三方包，然后在命令行安装全局的第三方包，一般就是在虚拟环境中安装
+
+常用uv命令
+uv python3 list打印所有的支持的python版本，
+uv python3 install 版本
+uv  run -p 版本号 py文件名
+
+在 PyCharm 终端里直接用 uv 命令：
+
+# 安装运行时依赖
+uv add ...
+# 安装开发依赖（如测试、格式化工具）
+uv add --dev pytest ruff
+
+如果别人克隆了你的项目，只需要执行:uv sync

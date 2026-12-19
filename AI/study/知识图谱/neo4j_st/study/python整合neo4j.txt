@@ -1,0 +1,108 @@
+整合noe4j有两种方案：先用方案一，之后学了大模型框架再去学一遍整合方案二
+一，直接用python库，
+二，大模型框架LangChain已经封装好了，直接调用就行甚至不需要写cypher语句
+
+一》连接数据库
+先安装驱动软件包： uv add neo4j
+然后连接数据库： 默认端口是 7687，连接之前你需要确保你的neo4j服务开启了(docker)
+
+from neo4j import GraphDatabase
+#实际上这个也有异步的版本 AsyncGraphDatabase
+
+# 连接信息
+uri = "bolt://localhost:7687"  # Neo4j 连接地址
+username = "neo4j"              # 用户名（默认 neo4j）
+password = "your_password"      # 数据库密码
+
+# 创建驱动实例
+driver = GraphDatabase.driver(uri, auth=(username, password))
+#异步： async_driver =  AsyncGraphDatabase.driver(uri,auth = (username,password))
+二》创建session:
+这里可以直接用异步资源管理器，session也可以直接用，二选一
+with async_driver.session() as async_session :
+
+# 关闭连接
+driver.close() # async_driver.close()
+
+三》执行cypher语句：
+创建：
+def create_person(tx, name, age):
+    query = "CREATE (p:Person {name: $name, age: $age})"  #这里用了$符号表示这个是一个变量
+    tx.run(query, name=name, age=age)
+
+with driver.session() as session:
+    session.execute_write(create_person, "Alice", 30)
+    session.execute_write(create_person, "Bob", 25)
+
+解释： 首先写好方法， 然后用session的write_transaction()方法，这个方法会得到一个连接，然后向neo4j发送一个begin关键字
+开启一个事务，参数需要传入create_person 函数对象，后面是这个函数需要的参数，需要按顺序写的，然后write_transaction会
+把tx自动注入这个这个函数的第一个参数tx，然后反射这个creat_person执行这个cypher语句
+
+查询：
+def get_person(tx, name):
+    query = "MATCH (p:Person {name: $name}) RETURN p.name, p.age"
+    result = tx.run(query, name=name)
+    for record in result:
+        print(f"Name: {record['p.name']}, Age: {record['p.age']}")
+
+with driver.session() as session:
+    session.execute_read(get_person, "Alice")
+
+创建关系：
+def create_friendship(tx, name1, name2):
+    query = """
+    MATCH (a:Person {name: $name1}), (b:Person {name: $name2})
+    CREATE (a)-[:FRIENDS_WITH]->(b)
+    """
+    tx.run(query, name1=name1, name2=name2)
+
+with driver.session() as session:
+    session.session.execute_write(create_friendship, "Alice", "Bob")
+
+
+查询关系：
+
+def get_friends(tx, name):
+    query = """
+    MATCH (p:Person {name: $name})-[:FRIENDS_WITH]->(friend)
+    RETURN friend.name
+    """
+    result = tx.run(query, name=name)
+    friends = [record["friend.name"] for record in result]  # 这里有一个列表推导式，含义是把result看作一个嵌套大字典
+    #然后用for取出一个个小字典，然后得到指定的字段，最后能够得到这个值形成的列表
+    return friends
+
+with driver.session() as session:
+    friends = session.read_transaction(get_friends, "Alice")
+    print("Alice's friends:", friends)
+
+更新节点：
+def update_person_age(tx, name, age):
+    query = "MATCH (p:Person {name: $name}) SET p.age = $age"  #注意这里修改用的是set
+    tx.run(query, name=name, age=age)
+
+with driver.session() as session:
+    session.execute_write(update_person_age, "Alice", 35)
+
+删除节点：
+def delete_person(tx, name):
+    query = "MATCH (p:Person {name: $name}) DELETE p"
+    tx.run(query, name=name)
+
+with driver.session() as session:
+    session.execute_write(delete_person, "Bob")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

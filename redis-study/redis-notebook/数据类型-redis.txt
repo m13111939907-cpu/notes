@@ -1,0 +1,257 @@
+redis的十大数据类型
+数据类型都是说的是value,key一般是字符串
+String,List,Hash,Set,ZSet,GEO,HyperLogLog,bitmap,bitfield,Stream
+String就是字符串
+List是双端链表
+Hash是键值对
+Set无序无重复
+ZSet是有序的，跟set一样其中都是字符串，可以设置score这个从小到大排序，
+GEO：经纬度，表示地址的
+
+
+
+一》String  命令
+
+最常用的命令：
+设置kv,set key value
+根据key获取value
+
+SET key value [NX | XX] [GET] [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds | KEEPTTL]
+set命令的可选参数：
+ex seconds 设置过期的秒数
+px millis 设置过期的毫秒数
+EXAT unix-time-seconds:是指以秒为单位的unix时间戳对应的时间为过期时间
+PXAT unix-time-milliseconds 毫秒的时间戳
+NX:键不存在的时候设置键值，
+XX:键存在的时候设置键值
+KEEPTTL:保留设置前的指定键的生存时间
+get:返回指定键原本的值，若键不存在则返回nil,返回旧的覆盖新的
+
+
+如果再覆盖的话原来设置的过期时间就也被覆盖了，永不超时或者新设置的
+如果要保存上次设置的过期时间的话，用这个keepttl
+
+
+同时设置/获取多个键值
+mset k1 v1 k2 v2 k3 v3
+mget k1 k2 k3
+
+msetnx 如果不存在则批量设置，如果是有一对，不符合就都不会创建
+msetxx 如果存在则批量覆盖
+
+获取指定下标区间返回内的值getrange/setrange   就是切片
+getrange key 0 -1   0到-1是所有的值
+setrange key 区间    就是覆盖指定下标区间的值
+
+数值的增减，一定要是数字才可以进行增减
+incr key 每次会加1
+incrby key 增量     每次会增加一个增量
+decr key 每次减1
+decrby key 减量     每次都会减少一个减量
+
+获取字符串长度和内容追加：strlen key，append key value
+
+分布式锁：setnx key value
+setex(set with expire) seconds / setnx(set if not exist) value
+
+可以用在计算点赞量或者是播放量，每次加一，定期把计数捞出来累加到 MySQL 里，然后清楚了缓存可以节省内存
+
+二》List
+底层是一个双端链表的结构，l表示左边，r表示右边
+命令：lpush rpush lrange这个是遍历
+lpush list1 1,2,3,4,5
+rpush...
+lrange list1 0 -1 根据下标遍历，没有rrange,
+lpop rpop出栈
+
+lindex按照索引获取value，按照下标取值
+llen获取列表中的元素的个数
+lrem list1 N v1 删除指定数量N的且值为v1的元素
+如果想要去重，可以用拉到python中，进行数据清洗
+
+ltrim key 下标的范围   这个是截取列表中的元素形成一个新的列表，赋值给key
+rpoplpush list1 list2把list1的最右边的弹出放入list2的最左端
+
+lset list1 1 mysql 把列表中的元素中下标为1的元素覆盖成mysql
+linsert list1 before/afer old_value new_value
+在已经有的值前面或者后面插入新的值，这个是新增不是覆盖
+
+
+
+
+三》hash 也是键值对，但是value的类型变了
+hset hget 可以当作一个库来使用，这样就实现了区分不同的表和库
+
+
+例如 hset user:1001 id 1 name yaoguang gender girl
+
+hgetall key就是根据外层的键遍历层的所有的键
+hdel key 删除整个外层的键
+hdel key field删除内层具体的某个键
+
+hlen 获取某个key中所有field的数量
+hexists key field判断key中是否有某个field，返回的是1或者0
+hkeys hvals 单独列出来field或者是val
+hincrby/hincrbyfloat 增加或者减少
+fhsetnx 不存在才创建
+
+
+
+四》set
+自动去重
+sadd set1 v1 v2 v3 v4 v5
+smembers set1
+sismember set value判断有没有这个元素
+srem set1 v1 删除元素
+srandmember key n 随机展示n个元素
+spop key n 随机弹出n个元素
+
+smove key1 key2 element   从一个集合中已经有的元素选择一个移到另一个集合中
+可以用在抽奖中
+
+集合运算；
+差集：sdiff set1 set2 相当于A-B,属于A但是不属于B的元素
+并集：sunion set1 set2 属于A或者B的
+交集：sinter set1 set2 A和B共有的
+sintercard numkeys key返回的有几个交集的元素
+
+可以用在社交上
+
+
+
+五》ZSet
+有序集合
+zadd key score value [score value...]
+zrange key 0 -1 [with scores]可选带着分数遍历
+
+zrangebyscore zset1 min max 根据范围得到zset中的元素
+根据value查询score ,zscore set1 value1,返回score
+zcard获取zset中元素的个数
+zrem zset1 value 删除这个value
+zincrby key delta v1 为v1这个元素的分数增加delta
+zcount key min max 获得指定分分数范围内的元素个数
+zmpop zset1 min count 1       弹出zset1中最小的一个元素
+zrank key values 获取下标值
+
+
+六》bitmap位图
+用来统计二值状态的数据结构，相当于boolean，用来节省空间储存状态，
+如果是sql数据库的话要么频繁更新要么直接每次插入数据，所以设计了bitmap,位图本质是数组
+setbit bit1 index value            index的范围时0-7
+getbit bit2 index 得到状态
+
+如果是已经有k1的话，再设置bit的话会修改原来数据中的bit位中的值
+大小不只是8，最大是41billion，可以自由设置状态，用于签到
+
+strlen 查看占用的字节数，八个一组的只要在这个一组中有个1，或者之后的有个1，就算占用了
+bitcount 全是1的有多少个
+bitop and key key1 key2 ,and后的key表示的是存入，key1的bit和key2的bit两个共有的位数
+
+
+七》HyperLogLog
+去重访客，就是去重，为什么不用set，因为set是精准统计存入数据，如果是记录基数的话不合适也没必要
+HyperLogLog这个用了算法统计转化成其他的数据，来区分数据的不同，记录基数，会有一点点的误差
+计算基数所需要的内存空间是固定12kb,set会不断增涨
+
+pfadd key value
+pfcount key
+pfmerge new_key sourcekey sourcekey ... 这个是两个合二为一，经过自动去重得到newkey
+
+get的命令不是得到每个元素，没用的
+八》GEO
+
+GEOADD：多个经度(longitude)、纬度(latitude)、位置名称(member)添加到指定的 key 中
+•	GEOPOS：从键里面返回所有给定位置元素的位置（经度和纬度）
+•	GEODIST：返回两个给定位置之间的距离。
+•	GEORADIUS：以给定的经纬度为中心，返回与中心的距离不超过给定最大距离的所有位置元素。
+•	GEORADIUSBYMEMBER：跟 GEORADIUS 类似
+•	GEOHASH：返回一个或多个位置元素的 Geohash 表示
+
+
+GEOADD key [NX | XX] [CH] longitude latitude member [longitude latitude member ...]
+geoadd city 坐标 k1 坐标 k2...
+
+zrange city 0 -1 遍历返回的是key
+如果有乱码可以在进入客户端的时候加上参数--raw
+
+
+geopos city 天安门 返回的是经度和纬度
+geohash将坐标转化为hash储存起来，原因是当在检索地址的时候可以通过hash的前缀快速定位地点，
+利用 ZSet 的范围查询能力（ZRANGE）
+
+geodist用于返回两个位置之间的距离
+geodist key site1 site2 km
+
+以半径为中心，查找最近的xxx
+
+GEORADIUS 以给定的经纬度为中心，返回键包含的位置元素当中，与中心的距离不超过给定最大距离的所有位置元素。
+示例命令：
+GEORADIUS city 116.418017 39.914402 10 km withdist withcoord count 10 withhash desc
+GEORADIUS city 116.418017 39.914402 10 km withdist withcoord withhash count 10 desc
+参数说明：
+•	WITHDIST：在返回位置元素的同时，将位置元素与中心之间的距离也一并返回。距离的单位和用户给定的范围单位保持一致。
+•	WITHCOORD：将位置元素的经度和纬度也一并返回。
+•	WITHHASH：以 52 位有符号整数的形式，返回位置元素经过原始 geohash 编码的有序集合分值。这个选项主要用于底层应用或者调试，实际中的作用并不大。
+•	COUNT：限定返回的记录数。
+
+
+georadiusbymember city 天安门 10 km withdist withcoord count 10 withhash
+
+
+
+九》stream
+就是redis版本的mq消息中间件
+stream 的结构：一个消息的链表，每个用户组指向每个消息节点
+首先有消息的内容message content，每个消息都有自己对应的id
+有消费者包装成一个个组，消费组中有一个个消费者，
+每个消费者都有一个状态属性，表示的是消费者是否已读信息并且确认，然后未确认，则也保证不会消息丢失
+
+队列相关的指令：
+添加消息到队列的末尾：消息的ID必须比上一个消息的id值大 ，默认星号是自动生成规矩，返回的是生成消息的id
+xadd key * k v k v
+如果stream队列不存在的话可以自动生成这个队列
+
+
+消息可以重复，但是消息的id不可以重复，
+redis默认生成id的规则是，时间戳-自动id(从零开始) ，如果同时间产生了多个消息，那么这个id就会自增
+xrange:获取消息队列：start表示开始，-表示最小值，end表示结束+表示最大值
+xrange mystream - + count 1 表示所有的流消息中从起始位置拿出一条数据
+
+xdel mystream id按主键删除消息
+xlen mystream 看有多少条消息
+
+XTRIM key MAXLEN | MINID [= | ~] threshold [LIMIT count]
+xtrim mystream maxlen 2 就是把前两个不显示 
+截断 Stream 到指定长度或最小 ID。删除最旧的消息。
+
+xread 用于获取消息，只会显示大于指定id的消息
+0-0表示是从当前队列中最小的id开始取值
+
+xread count 2 streams mystream $
+count 2 表示从队列里面读取两条消息，$表示的是比当前最大的id还要大的id的中取出数据
+阻塞 : xread count 1 block 0 streams mystream $     其他的用户可以在阻塞的时候进行添加数据这样就可以获取到比当前id还大的消息了
+类似消费者生产者模式，xadd进行存入数据，xread进行拉取数据
+
+消费组的命令:
+xgroup create mystream groupA $/0
+$表示从steam的尾部开始消费
+0 表示从stream的头部开始消费
+
+如果不加控制的话，信息被其他消费者读完一次就会失效了，同一组内的消费者再想去读取就会读出空值，如果是不同组的消费者可以正常再读一次
+为什么要这样： 应用于能者多劳，平均分配
+如果是所有消费者都需要读取一遍的话，就不使用的
+读取： xreadgroup group groupA comsumer1 streams stream > 
+这个算是已读未确定的可以保证出现故障的时候消息依旧存在
+知道消费者用了xack命令后确认信息
+
+
+整个流程：
+生产者创建消息放入队列xadd
+消费组中的消费者进行xreadgroup 知道返回一个命令xack确保消息已经确认
+
+xpending查询所有消费者已读但是未确认的消息
+xpending groupD - + 10 consumer1    指定消费者，看这个消费者的读取过的信息还有哪些没有ack
+xack确认消息
+xack mysteam groupD id
+
+

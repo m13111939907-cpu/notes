@@ -1,0 +1,40 @@
+.center1{
+    width:350px;
+    margin: 0px auto;
+}
+.center2{
+    width:100px;
+    margin:0px auto;
+}
+
+.colorone{
+    color: #9a52de;
+}
+.fontone{
+    font-family: "隶书";
+    font-style: oblique;
+    font-weight: bold;
+}
+.table{
+    width: 500px;height:400px;
+    border: cornflowerblue 2px solid;
+}
+.tablemudle{
+    width:100px;height:100px;
+    border:cornflowerblue 1px solid;
+}
+.buttonsub{
+    display: block;
+    width:200px;
+    height: 60px;
+    margin: 0px auto;
+}
+.fontsize{
+    font-size:30px
+}
+body {
+    background-image: url("../img/yao.jpg"); /* 背景图路径 */
+    background-repeat: no-repeat;           /* 不重复 */
+    background-size: cover;                 /* 自动拉伸覆盖整个容器 */
+    background-position: center center;     /* 居中显示 */
+}

@@ -1,0 +1,44 @@
+一》命令
+启动redis brew services start redis 服务
+
+
+进入客户端redis： redis-cli
+redis集群使用：redis-sentinel
+
+
+二》配置
+如果需要多人协作可以修改访问的redis的ip限制
+在redis.conf文件中修改，找到binding添加ip，
+
+建议设置密码：
+找到requirepass设置自己的密码，把注释删掉改成自己的密码就可以了
+
+redis端口是：6379
+
+带密码登录： redis-cli -a 070611 -p 指定端口
+exit 退出redis的命令操作
+shutdown 可以直接远程关闭多个实例
+
+
+三》key的常用命令：遇到其他的可以去官网去查
+1，查看当前的库的所有的key:keys *   （中间有个空格）
+2，exists key判断指定的key是否存在，返回的是存在的个数，
+如果写了多个，也是返回存在的个数，redis的kv不可以重复的
+3，type key返回的是这个key对应的value是什么类型的，
+
+4,del key删除这个这个key
+5,unlink key非阻塞删除仅仅是将key的数据从keyspace元数据中删除，真正的删除会在后续的异步中删除
+就是说不会消耗太多的时间进行删除操作，
+6，ttl key查看还有多少秒过期-1表示永不过期，-2表示已经过期
+7，expire key 秒数，为指定的key设置过期的时间，不指定就是永不过期
+8，move key dbindex 将当前的数据库中的key移到指定的数据库中，一个redis服务默认带着16个数据库，默认使用0号
+9，select dbindex 切换当前数据库【0-15】
+10，dbsize,查看当前数据库中key的数量
+11，flushdb,清空当前库，
+12，flushall，通杀当前库，
+命令不分大小写，但是key是区分大小写的，
+如果忘了什么命令，可以用    help @list/string,set查看对应类型的命令
+
+当你做数据库修改的时候是在sql数据库中直接进行修改然后直接删除redis中的缓存，然后等人来查，再去存入redis中
+
+

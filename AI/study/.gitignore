@@ -1,0 +1,13 @@
+# 本地凭据
+.env
+ds_env_test.txt
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# modlens 本地 npm 缓存
+.npm-cache/

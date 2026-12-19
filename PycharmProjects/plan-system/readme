@@ -1,0 +1,35 @@
+草稿：
+设计数据库表
+
+库名：myplan_system
+表：user
+字段：ID 主键自增 int
+username String(30)unique非空
+hash_password String(50)非空
+外键对应plan表中的user_id，删除user是会同时删除plan中的所有关于user的内容
+表：plan
+字段：ID 主键自增 int
+content String(300) 计划的任务的描述
+begin_at datetime 开始时间
+deadline_at datetime 截止的时间
+remark String(60)|None 备注
+status String(20)  任务状态
+update_at datetime 自动更新上次修改的时间
+user_id   对应user表的外键，
+
+两表的关系是一对多，一个user可以对应多个计划，一个计划只能对应一个用户
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
